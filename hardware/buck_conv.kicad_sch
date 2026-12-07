@@ -4293,7 +4293,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Inductor_THT:L_Radial_D27.9mm_P19.05mm_Vishay_IHB-3"
+		(property "Footprint" "KMLib_Passives_THT:L_Radial_D27.9mm_P19.56mm_Bourns_1130"
 			(at 140.97 78.74 0)
 			(hide yes)
 			(show_name no)
