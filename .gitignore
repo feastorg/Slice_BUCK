@@ -35,6 +35,7 @@ design-block-lib-table
 # filter). Per-developer local state, not design intent -- tracking it dirties
 # the working tree every time anyone opens the board.
 *.kicad_prl
+_gate_out/
 
 # SPICE netlists and decks generated from hardware/sim/ by hardware/sim/check.py
 build/
