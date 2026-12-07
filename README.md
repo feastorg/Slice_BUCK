@@ -1,12 +1,22 @@
-# Buck Converter / Analog Signal Generator Slice
+# Buck Converter / Analog Signal Generator (BUCK)
 
-Buck Converter / Analog Signal Generator Slice for BREAD.
+A programmable DC supply on one slice: a P-FET high-side buck stage (Q1,
+a DMP6023LE) takes the backplane's 12 V bus and gives 0-12 V on J2, set
+over serial and regulated by the Nano on A0.
 
-## Introduction
+**Board:** S, 70 × 100 mm · **MCU:** Arduino Nano, socketed ·
+**Generation:** G3 · details in [`slice.yaml`](slice.yaml)
 
-A programmable DC supply on one slice: a P-FET high-side buck stage takes the
-backplane's 12 V bus and gives 0-12 V on J2, set over serial and regulated by the
-Nano on A0.
+**Site:** [schematic, board renders, fab outputs and case](https://feastorg.github.io/Slice_BUCK/)
+
+## Connections
+
+| Ref | Label on the board | What it carries |
+| --- | --- | --- |
+| J2 | none (2-pin terminal, 3.5 mm) | Output: pin 1 Vout (+), pin 2 GNDPWR (-) |
+
+The silkscreen does not mark J2's polarity. Pin 1, Vout, is the terminal
+toward the end of the board that carries the status LED (D1).
 
 ## Ratings
 
@@ -34,7 +44,34 @@ about 1.4 V; SETV below that holds the average by toggling between that pulse an
 At reset, or with no sketch running, D9 floats and Q1 stays off (R3 holds Q3 off,
 R4 pulls the driver to +12 V).
 
-## Usage
+## Nano pin map
+
+| Pin | Net | Purpose |
+| --- | --- | --- |
+| D2 | ESTOP | E-stop input, LOW = stop: bus pin 6 through R1 (1k), R10 (100k) to GND |
+| D3 | INT | slot bus INT |
+| D4 | SYNC | slot bus SYNC |
+| D5 | LED | status LED D1 (WS2812B-4020) |
+| D9 | switching | PWM to the gate driver (Timer1, 31.25 kHz) |
+| A0 | feedback | Vout through R7 (20.0k) and R8 (10.0k): Vout / 3 |
+| A4 / A5 | I2C_DAT / I2C_CLK | slot bus I2C |
+
+## Status
+
+- Built: not yet built. The silkscreen title reads "R1 11-2026".
+- Tested: no bench records. The switch stage has a SPICE check (see Use).
+- Known issues: [#8](https://github.com/feastorg/Slice_BUCK/issues/8)
+  (core buck values, input parts, part numbers and the silk title, left
+  after core v1) and [#4](https://github.com/feastorg/Slice_BUCK/issues/4)
+  (L2's footprint pitch does not match the Bourns 1130 leads).
+
+## Use
+
+Firmware: `firmware/slice_buck/slice_buck.ino`, a serial sketch. It does
+not yet read the e-stop on D2 or answer on the slot I2C bus. G3 firmware
+must read the e-stop with no internal pull-up, as
+[Slice firmware](https://github.com/feastorg/bread-infra/blob/main/spec/slice/firmware.md#e-stop-polarity)
+requires.
 
 Serial at 115200 baud, one command per line:
 
@@ -51,12 +88,9 @@ Over-voltage cut-off: if Vout stays above 13 V, or more than 1 V above the SETV
 setpoint while the stage is still switching, for 50 ms, the output turns off and
 the sketch prints `ERR: OV`. Send `ON` to restart.
 
-## Documentation
-
-Please refer to the [docs](/docs) for more info.
-
-The switch stage has a SPICE check in `hardware/sim/`: run `python3 hardware/sim/check.py`
-from the repo root with `kicad-cli` and `ngspice` on PATH.
+The switch stage has a SPICE check in `hardware/sim/`: run
+`python3 hardware/sim/check.py` from the repo root with `kicad-cli` and
+`ngspice` on PATH.
 
 ---
 
