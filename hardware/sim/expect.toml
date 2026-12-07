@@ -3,7 +3,7 @@
 # Stage: 12 V bus (V1) -> C5/C6 -> Q1 DMP6023LE high-side P-FET (R6 10k gate-source,
 # R5 22R gate), Q4/Q5 MMBT4401/4403 push-pull driver with bases on R4 2.2k to +12 V
 # and Q3 2N7002 to ground, D9 (V2 0/5 V, 31.25 kHz, through R201 25R) -> R2 100R -> Q3
-# gate with R3 10k to ground. D2 B560C freewheel, L2 220 uH (R101 80 mOhm), C7 100 uF,
+# gate with R3 10k to ground. D2 B560C freewheel, L2 220 uH (R101 80 mOhm), C9 100 uF,
 # R9 1k bleed, R7 20.0k / R8 10.0k to A0 with C8 100 nF. Load R100.
 #
 # Averaged CCM stage (ripple ignored), I = Vout / Reff, Reff = R100 || R9 || (R7 + R8):
@@ -32,7 +32,7 @@
 
 mirrors = [
   "Q1", "Q3", "Q4", "Q5", "D2", "L2",
-  "C5", "C6", "C7", "C8",
+  "C5", "C6", "C8", "C9",
   "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9",
   "R107=R7", "R108=R8", "C108=C8",
 ]
@@ -131,7 +131,7 @@ meas = "max vgs from=29m to=30m"
 min = -0.75
 max = 0.05
 
-# output ripple, informational (C7 is ideal here: no ESR)
+# output ripple, informational (C9 is ideal here: no ESR)
 [[measure]]
 name = "vout_pp_d50"
 analysis = "tran"

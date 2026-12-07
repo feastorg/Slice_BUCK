@@ -5503,7 +5503,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "f782edb3-f0e5-470d-ad11-1788903e65b9")
-		(property "Reference" "C7"
+		(property "Reference" "C9"
 			(at 167.64 81.28 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5600,7 +5600,7 @@
 		(instances
 			(project "buck_stage"
 				(path "/a7d3c1e2-4b5f-4c6a-9e80-b0c4b0c4f001"
-					(reference "C7")
+					(reference "C9")
 					(unit 1)
 				)
 			)
