@@ -7,6 +7,11 @@
 		(legacy_teardrops no)
 	)
 	(paper "A4")
+	(title_block
+		(title "BREAD Slice / Buck Converter / SLC_BUCK / G3 r1 12-2026")
+		(date "2026-12")
+		(rev "G3 r1")
+	)
 	(layers
 		(0 "F.Cu" signal)
 		(2 "B.Cu" signal)
@@ -9448,7 +9453,7 @@
 			)
 		)
 	)
-	(gr_text "BREAD Slice\nBuck Converter /\nAnalog Signal Generator\nSLC_BUCK\nR1 11-2026"
+	(gr_text "BREAD Slice\nBuck Converter\nSLC_BUCK\nG3 r1 12-2026"
 		(at 163 86.5 0)
 		(layer "F.SilkS")
 		(uuid "5abfd3cf-8b82-409d-b0dd-ab0b45a460bd")
