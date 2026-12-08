@@ -5,7 +5,7 @@
 	(uuid "c3105078-b749-494d-878e-45527a35504c")
 	(paper "A4")
 	(title_block
-		(title "BREAD Slice / Buck Converter / SLC_BUCK / G3 r1 12-2026")
+		(title "SLC_BUCK G3 r1")
 		(date "2026-12")
 		(rev "G3 r1")
 	)
