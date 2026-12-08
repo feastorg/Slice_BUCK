@@ -2851,7 +2851,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 81.28 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -2884,7 +2884,7 @@
 				)
 			)
 		)
-		(property "MPN" "RC1206FR-072K2L"
+		(property "MPN" "RC0805FR-7W2K2L"
 			(at 81.28 54.61 0)
 			(hide yes)
 			(show_name no)
