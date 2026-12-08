@@ -2462,7 +2462,7 @@
 	)
 	(symbol
 		(lib_id "Device:C_Polarized")
-		(at 58.42 58.42 0)
+		(at 53.34 58.42 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -2472,7 +2472,7 @@
 		(dnp no)
 		(uuid "e4141bf9-4627-4037-a6b4-1409a15d4af8")
 		(property "Reference" "C5"
-			(at 55.88 57.15 0)
+			(at 50.8 57.15 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2482,8 +2482,8 @@
 				(justify right)
 			)
 		)
-		(property "Value" "180uF"
-			(at 55.88 59.69 0)
+		(property "Value" "180u 25V"
+			(at 50.8 59.69 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2494,7 +2494,7 @@
 			)
 		)
 		(property "Footprint" "Capacitor_THT:C_Radial_D8.0mm_H11.5mm_P3.50mm"
-			(at 58.42 58.42 0)
+			(at 53.34 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2505,7 +2505,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 58.42 58.42 0)
+			(at 53.34 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2516,7 +2516,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 58.42 58.42 0)
+			(at 53.34 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2527,7 +2527,7 @@
 			)
 		)
 		(property "MPN" "RNU1E181MDN1"
-			(at 58.42 58.42 0)
+			(at 53.34 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2554,7 +2554,7 @@
 	)
 	(wire
 		(pts
-			(xy 58.42 50.8) (xy 58.42 54.61)
+			(xy 53.34 50.8) (xy 53.34 54.61)
 		)
 		(stroke
 			(width 0)
@@ -2564,7 +2564,7 @@
 	)
 	(symbol
 		(lib_id "power:GNDPWR")
-		(at 58.42 62.23 0)
+		(at 53.34 62.23 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -2574,7 +2574,7 @@
 		(dnp no)
 		(uuid "33ceb695-bf9a-42b2-b344-6cf4ba29d9d6")
 		(property "Reference" "#PWR015"
-			(at 58.42 62.23 0)
+			(at 53.34 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2585,7 +2585,7 @@
 			)
 		)
 		(property "Value" "GNDPWR"
-			(at 58.42 66.04 0)
+			(at 53.34 66.04 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2595,7 +2595,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 58.42 62.23 0)
+			(at 53.34 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2606,7 +2606,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 58.42 62.23 0)
+			(at 53.34 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2617,7 +2617,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 58.42 62.23 0)
+			(at 53.34 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2641,7 +2641,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 68.58 58.42 0)
+		(at 63.5 58.42 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -2651,7 +2651,7 @@
 		(dnp no)
 		(uuid "586da9b3-b910-4e71-9b7a-c84743538bed")
 		(property "Reference" "C6"
-			(at 71.12 57.15 0)
+			(at 66.04 57.15 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2661,8 +2661,8 @@
 				(justify left)
 			)
 		)
-		(property "Value" "10uF"
-			(at 71.12 59.69 0)
+		(property "Value" "10u 25V X7R"
+			(at 66.04 59.69 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2673,7 +2673,7 @@
 			)
 		)
 		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
-			(at 68.58 58.42 0)
+			(at 63.5 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2684,7 +2684,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 68.58 58.42 0)
+			(at 63.5 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2695,7 +2695,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 68.58 58.42 0)
+			(at 63.5 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2706,7 +2706,7 @@
 			)
 		)
 		(property "MPN" "GRM31CR71E106KA12L"
-			(at 68.58 58.42 0)
+			(at 63.5 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2733,7 +2733,7 @@
 	)
 	(wire
 		(pts
-			(xy 68.58 50.8) (xy 68.58 54.61)
+			(xy 63.5 50.8) (xy 63.5 54.61)
 		)
 		(stroke
 			(width 0)
@@ -2743,7 +2743,7 @@
 	)
 	(symbol
 		(lib_id "power:GNDPWR")
-		(at 68.58 62.23 0)
+		(at 63.5 62.23 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -2753,7 +2753,7 @@
 		(dnp no)
 		(uuid "878cb847-e96c-4040-b3ce-e86e35e104c8")
 		(property "Reference" "#PWR016"
-			(at 68.58 62.23 0)
+			(at 63.5 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2764,7 +2764,7 @@
 			)
 		)
 		(property "Value" "GNDPWR"
-			(at 68.58 66.04 0)
+			(at 63.5 66.04 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2774,7 +2774,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 68.58 62.23 0)
+			(at 63.5 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2785,7 +2785,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 68.58 62.23 0)
+			(at 63.5 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2796,7 +2796,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 68.58 62.23 0)
+			(at 63.5 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4059,13 +4059,13 @@
 		(uuid "be7400b0-ac28-4fe9-9f92-e2b2bd1f17ad")
 	)
 	(junction
-		(at 58.42 50.8)
+		(at 53.34 50.8)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "8aa20519-b20d-4b41-9739-e07a5b40198c")
 	)
 	(junction
-		(at 68.58 50.8)
+		(at 63.5 50.8)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "a9acc68c-a1ae-44ed-81b1-b1faf90eec6d")
@@ -4426,7 +4426,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100uF"
+		(property "Value" "100u 35V"
 			(at 154.94 83.82 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4460,6 +4460,17 @@
 			)
 		)
 		(property "Description" ""
+			(at 152.4 82.55 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "EEU-FC1V101"
 			(at 152.4 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -5040,7 +5051,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100nF"
+		(property "Value" "100n 50V X7R"
 			(at 195.58 95.25 0)
 			(show_name no)
 			(do_not_autoplace no)

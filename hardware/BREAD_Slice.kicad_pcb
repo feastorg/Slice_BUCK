@@ -4982,7 +4982,7 @@
 				)
 			)
 		)
-		(property "Value" "100nF"
+		(property "Value" "100n 50V X7R"
 			(at 0 1.68 270)
 			(layer "F.Fab")
 			(uuid "706f8894-29e6-4cb8-93e5-53f3bcf3de75")
@@ -5239,7 +5239,7 @@
 				)
 			)
 		)
-		(property "Value" "180uF"
+		(property "Value" "180u 25V"
 			(at 1.625 -2.475 90)
 			(layer "F.Fab")
 			(uuid "4e4d8396-2fc2-4bf6-beec-243793721824")
@@ -5847,7 +5847,7 @@
 				)
 			)
 		)
-		(property "Value" "10uF"
+		(property "Value" "10u 25V X7R"
 			(at 0 1.85 90)
 			(layer "F.Fab")
 			(uuid "9f49e965-e74a-4cf4-90b9-47666056cbd3")
@@ -6328,7 +6328,7 @@
 				)
 			)
 		)
-		(property "Value" "100uF"
+		(property "Value" "100u 35V"
 			(at 1.8 2.325 270)
 			(layer "F.Fab")
 			(uuid "8c1806a9-c12b-42a0-950e-e817839e81a6")
@@ -6364,6 +6364,18 @@
 			)
 		)
 		(property ki_fp_filters "C_*")
+		(property "MPN" "EEU-FC1V101"
+			(at 0 0 -90)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "c75884ac-3dd2-4e6d-82b8-dd46d4feab09")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
 		(path "/bcddcbdb-40ba-43e9-ba1c-26ee4c61fa84/4cb3ac91-b64a-4551-9a52-e8d06813be7c")
 		(sheetname "/Buck Conveter/")
 		(sheetfile "buck_conv.kicad_sch")

@@ -2731,7 +2731,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "180uF"
+		(property "Value" "180u 25V"
 			(at 60.96 59.69 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2932,7 +2932,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "10uF"
+		(property "Value" "10u 25V X7R"
 			(at 71.12 59.69 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5514,7 +5514,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100uF"
+		(property "Value" "100u 35V"
 			(at 167.64 83.82 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6227,7 +6227,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100nF"
+		(property "Value" "100n 50V X7R"
 			(at 203.2 95.25 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7210,7 +7210,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100nF"
+		(property "Value" "100n 50V X7R"
 			(at 203.2 130.81 0)
 			(show_name no)
 			(do_not_autoplace no)
