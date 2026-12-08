@@ -44,11 +44,17 @@ about 1.4 V; SETV below that holds the average by toggling between that pulse an
 At reset, or with no sketch running, D9 floats and Q1 stays off (R3 holds Q3 off,
 R4 pulls the driver to +12 V).
 
+The e-stop gates the stage in hardware: U2 (74LVC1G17) buffers the bus E-stop,
+and while it is low, open or unwired Q6 opens Q3's source, so Q1 stays off
+whatever D9 does. For bench use without a backplane, close the BENCH jumper
+JP1 on the back (silked "OPEN IN LOAF"); open it again before the slice goes
+into a loaf.
+
 ## Nano pin map
 
 | Pin | Net | Purpose |
 | --- | --- | --- |
-| D2 | ESTOP | E-stop input, LOW = stop: bus pin 6 through R1 (1k), R10 (100k) to GND |
+| D2 | ESTOP_SNS | E-stop, LOW = stop: bus pin 6 through R1 (1k), R10 (100k) to GND, buffered by U2, read through R12 (1k) |
 | D3 | INT | slot bus INT |
 | D4 | SYNC | slot bus SYNC |
 | D5 | LED | status LED D1 (WS2812B-4020) |
@@ -58,7 +64,7 @@ R4 pulls the driver to +12 V).
 
 ## Status
 
-- Built: not yet built. The silkscreen title reads "R1 11-2026".
+- Built: not yet built. The silkscreen title reads "G3 r1 12-2026".
 - Tested: no bench records. The switch stage has a SPICE check (see Use).
 - Known issues: [#8](https://github.com/feastorg/Slice_BUCK/issues/8)
   (core buck values, input parts, part numbers and the silk title, left
