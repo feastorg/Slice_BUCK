@@ -4,6 +4,11 @@
 	(generator_version "10.0")
 	(uuid "c3105078-b749-494d-878e-45527a35504c")
 	(paper "A4")
+	(title_block
+		(title "SLC_BUCK G3 r1")
+		(date "2026-12")
+		(rev "G3 r1")
+	)
 	(lib_symbols
 		(symbol "power:+12V"
 			(power global)
@@ -2457,7 +2462,7 @@
 	)
 	(symbol
 		(lib_id "Device:C_Polarized")
-		(at 58.42 58.42 0)
+		(at 53.34 58.42 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -2467,7 +2472,7 @@
 		(dnp no)
 		(uuid "e4141bf9-4627-4037-a6b4-1409a15d4af8")
 		(property "Reference" "C5"
-			(at 55.88 57.15 0)
+			(at 50.8 57.15 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2477,8 +2482,8 @@
 				(justify right)
 			)
 		)
-		(property "Value" "180uF"
-			(at 55.88 59.69 0)
+		(property "Value" "180u 25V"
+			(at 50.8 59.69 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2489,7 +2494,7 @@
 			)
 		)
 		(property "Footprint" "Capacitor_THT:C_Radial_D8.0mm_H11.5mm_P3.50mm"
-			(at 58.42 58.42 0)
+			(at 53.34 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2500,7 +2505,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 58.42 58.42 0)
+			(at 53.34 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2511,7 +2516,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 58.42 58.42 0)
+			(at 53.34 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2522,7 +2527,7 @@
 			)
 		)
 		(property "MPN" "RNU1E181MDN1"
-			(at 58.42 58.42 0)
+			(at 53.34 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2549,7 +2554,7 @@
 	)
 	(wire
 		(pts
-			(xy 58.42 50.8) (xy 58.42 54.61)
+			(xy 53.34 50.8) (xy 53.34 54.61)
 		)
 		(stroke
 			(width 0)
@@ -2559,7 +2564,7 @@
 	)
 	(symbol
 		(lib_id "power:GNDPWR")
-		(at 58.42 62.23 0)
+		(at 53.34 62.23 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -2569,7 +2574,7 @@
 		(dnp no)
 		(uuid "33ceb695-bf9a-42b2-b344-6cf4ba29d9d6")
 		(property "Reference" "#PWR015"
-			(at 58.42 62.23 0)
+			(at 53.34 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2580,7 +2585,7 @@
 			)
 		)
 		(property "Value" "GNDPWR"
-			(at 58.42 66.04 0)
+			(at 53.34 66.04 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2590,7 +2595,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 58.42 62.23 0)
+			(at 53.34 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2601,7 +2606,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 58.42 62.23 0)
+			(at 53.34 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2612,7 +2617,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 58.42 62.23 0)
+			(at 53.34 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2636,7 +2641,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 68.58 58.42 0)
+		(at 63.5 58.42 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -2646,7 +2651,7 @@
 		(dnp no)
 		(uuid "586da9b3-b910-4e71-9b7a-c84743538bed")
 		(property "Reference" "C6"
-			(at 71.12 57.15 0)
+			(at 66.04 57.15 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2656,8 +2661,8 @@
 				(justify left)
 			)
 		)
-		(property "Value" "10uF"
-			(at 71.12 59.69 0)
+		(property "Value" "10u 25V X7R"
+			(at 66.04 59.69 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2668,7 +2673,7 @@
 			)
 		)
 		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
-			(at 68.58 58.42 0)
+			(at 63.5 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2679,7 +2684,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 68.58 58.42 0)
+			(at 63.5 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2690,7 +2695,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 68.58 58.42 0)
+			(at 63.5 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2701,7 +2706,7 @@
 			)
 		)
 		(property "MPN" "GRM31CR71E106KA12L"
-			(at 68.58 58.42 0)
+			(at 63.5 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2728,7 +2733,7 @@
 	)
 	(wire
 		(pts
-			(xy 68.58 50.8) (xy 68.58 54.61)
+			(xy 63.5 50.8) (xy 63.5 54.61)
 		)
 		(stroke
 			(width 0)
@@ -2738,7 +2743,7 @@
 	)
 	(symbol
 		(lib_id "power:GNDPWR")
-		(at 68.58 62.23 0)
+		(at 63.5 62.23 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -2748,7 +2753,7 @@
 		(dnp no)
 		(uuid "878cb847-e96c-4040-b3ce-e86e35e104c8")
 		(property "Reference" "#PWR016"
-			(at 68.58 62.23 0)
+			(at 63.5 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2759,7 +2764,7 @@
 			)
 		)
 		(property "Value" "GNDPWR"
-			(at 68.58 66.04 0)
+			(at 63.5 66.04 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2769,7 +2774,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 68.58 62.23 0)
+			(at 63.5 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2780,7 +2785,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 68.58 62.23 0)
+			(at 63.5 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2791,7 +2796,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 68.58 62.23 0)
+			(at 63.5 62.23 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2846,7 +2851,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 81.28 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -2879,7 +2884,7 @@
 				)
 			)
 		)
-		(property "MPN" "RC1206FR-072K2L"
+		(property "MPN" "RC0805FR-7W2K2L"
 			(at 81.28 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -3322,7 +3327,7 @@
 	)
 	(symbol
 		(lib_id "power:GNDPWR")
-		(at 81.28 81.28 0)
+		(at 81.28 96.52 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -3332,7 +3337,7 @@
 		(dnp no)
 		(uuid "b657641a-ef9f-4fe7-ae96-6238e1673a5a")
 		(property "Reference" "#PWR018"
-			(at 81.28 81.28 0)
+			(at 81.28 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3343,7 +3348,7 @@
 			)
 		)
 		(property "Value" "GNDPWR"
-			(at 81.28 85.09 0)
+			(at 81.28 100.33 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -3353,7 +3358,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 81.28 81.28 0)
+			(at 81.28 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3364,7 +3369,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 81.28 81.28 0)
+			(at 81.28 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3375,7 +3380,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 81.28 81.28 0)
+			(at 81.28 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4054,13 +4059,13 @@
 		(uuid "be7400b0-ac28-4fe9-9f92-e2b2bd1f17ad")
 	)
 	(junction
-		(at 58.42 50.8)
+		(at 53.34 50.8)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "8aa20519-b20d-4b41-9739-e07a5b40198c")
 	)
 	(junction
-		(at 68.58 50.8)
+		(at 63.5 50.8)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "a9acc68c-a1ae-44ed-81b1-b1faf90eec6d")
@@ -4421,7 +4426,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100uF"
+		(property "Value" "100u 35V"
 			(at 154.94 83.82 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4455,6 +4460,17 @@
 			)
 		)
 		(property "Description" ""
+			(at 152.4 82.55 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "EEU-FC1V101"
 			(at 152.4 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -5035,7 +5051,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100nF"
+		(property "Value" "100n 50V X7R"
 			(at 195.58 95.25 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5238,7 +5254,7 @@
 		)
 		(uuid "0ddff57b-48e6-4645-b29e-8aadf70deeda")
 	)
-	(text "D9 high = Q1 on (non-inverting). At reset D9 floats: R3 holds Q3 off,\nR4 pulls the Q4/Q5 bases to +12 V and Q4 holds the gate at the source."
+	(text "D9 high = Q1 on (non-inverting). At reset D9 floats: R3 holds Q3 off,\nR4 pulls the Q4/Q5 bases to +12 V and Q4 holds the gate at the source.\nE-stop: ESTOP_BUF low turns Q6 off, which opens Q3's source, so Q1 stays off."
 		(exclude_from_sim no)
 		(at 53.34 111.76 0)
 		(effects
@@ -5249,9 +5265,9 @@
 		)
 		(uuid "dd1c4860-753b-47c6-96bd-feb9efd900b9")
 	)
-	(text "Layout: Q1 source, C6 and D2 anode in one tight loop.\nDriver returns (Q3, Q5, R3) go to GNDPWR beside Q1."
+	(text "Layout: Q1 source, C6 and D2 anode in one tight loop.\nDriver returns (Q6, Q5, R3) go to GNDPWR beside Q1."
 		(exclude_from_sim no)
-		(at 53.34 119.38 0)
+		(at 53.34 121.92 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -5270,5 +5286,131 @@
 			(justify left top)
 		)
 		(uuid "fc67c6b8-c69c-43f3-9ad9-3eb1fe53fbf5")
+	)
+	(symbol
+		(lib_id "Transistor_FET:2N7002")
+		(at 78.74 91.44 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "100b71e5-e49b-4bf6-8f76-e69ffb8c18ad")
+		(property "Reference" "Q6"
+			(at 83.82 90.17 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "2N7002"
+			(at 83.82 92.71 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+			(at 78.74 91.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "https://www.diodes.com/assets/Datasheets/ds11303.pdf"
+			(at 78.74 91.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 78.74 91.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "2N7002-7-F"
+			(at 78.74 91.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "63825028-07dc-4bd1-9372-be82ac38345a")
+		)
+		(pin "2"
+			(uuid "1835e671-9029-4e7c-a67b-0c49b4d88fd3")
+		)
+		(pin "3"
+			(uuid "412d2e82-fd9c-42d3-bc88-100684b3f3c5")
+		)
+		(instances
+			(project "BREAD_Slice"
+				(path "/66043bca-a260-4915-9fce-8a51d324c687/bcddcbdb-40ba-43e9-ba1c-26ee4c61fa84"
+					(reference "Q6")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 81.28 81.28) (xy 81.28 86.36)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "629b3fd9-a3c4-4664-8f39-9fa93e81060d")
+	)
+	(wire
+		(pts
+			(xy 55.88 91.44) (xy 73.66 91.44)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "de5b3c37-46b5-40ae-963e-fd3119d599b7")
+	)
+	(hierarchical_label "ESTOP_BUF"
+		(shape input)
+		(at 55.88 91.44 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "f1beae25-5c2f-446f-b276-2406bd80ddf8")
 	)
 )
