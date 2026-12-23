@@ -65,6 +65,8 @@ into a loaf.
 ## Status
 
 - Built: not yet built. The silkscreen title reads "G3 r1 12-2026".
+- Assembly: solder D1 after the JLC panel's rails are off and the edge is
+  sanded; a break-off tab sits partly in front of it.
 - Tested: no bench records. The switch stage has a SPICE check (see Use).
 - Known issues: [#10](https://github.com/feastorg/Slice_BUCK/issues/10)
   (the sketch does not read the e-stop).

@@ -9499,7 +9499,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "SN74LVC1G17DBV"
+		(property "Value" "74LVC1G17"
 			(at 144.78 160.02 0)
 			(show_name no)
 			(do_not_autoplace no)

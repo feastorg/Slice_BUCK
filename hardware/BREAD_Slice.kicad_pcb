@@ -6607,7 +6607,7 @@
 				)
 			)
 		)
-		(property "MPN" "0805W8F2201T5E"
+		(property "MPN" "RC0805FR-7W2K2L"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -6619,7 +6619,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C17520"
+		(property "LCSC" "hand"
 			(at 0 0 0)
 			(unlocked yes)
 			(layer "F.Fab")
@@ -11717,7 +11717,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "SN74LVC1G17DBV"
+		(property "Value" "74LVC1G17"
 			(at 0 -2.4 180)
 			(layer "B.Fab")
 			(uuid "b3588731-0d1d-4ad9-b1de-c2e533c97534")
