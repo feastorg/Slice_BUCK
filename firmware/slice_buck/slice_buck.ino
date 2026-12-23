@@ -296,12 +296,14 @@ void handleLine(String s) {
   Serial.println(HELP);
 }
 
+// At most one line per loop pass, so a flood of commands cannot hold off the
+// e-stop or the control step.
 void pollSerial() {
   static String buf;
   while (Serial.available()) {
     char c = (char)Serial.read();
     if (c == '\n' || c == '\r') {
-      if (buf.length()) { handleLine(buf); buf = ""; }
+      if (buf.length()) { handleLine(buf); buf = ""; return; }
     } else {
       if (buf.length() < 80) buf += c; // avoid runaway
     }

@@ -39,6 +39,14 @@ static void send(const char *line)
     for (int i = 0; i < 50 && !Serial.in.empty(); i++)
         run(1);
 }
+// The e-stop pressed for control reads 3 to 29, a stop shorter than a flood of
+// commands.
+static int reads;
+static void dipEstop(uint8_t)
+{
+    reads++;
+    hostLevel[ESTOP] = reads >= 3 && reads < 30 ? LOW : HIGH;
+}
 static void boot(int level)
 {
     hostLevel[ESTOP] = level;
@@ -107,6 +115,23 @@ int main()
     send("ON");
     run(1);
     CHECK(ledGreen());
+
+    // A flood of commands does not hide a stop: one line per loop pass.
+    send("SET 128");
+    send("ON");
+    run(5);
+    CHECK(driving());
+    for (int i = 0; i < 100; i++)
+        Serial.in += "SETV 5\nSET 128\n";
+    hostOnAnalogRead = dipEstop;
+    run(100);
+    hostOnAnalogRead = nullptr;
+    CHECK(reads >= 30 && hostLevel[ESTOP] == HIGH);
+    CHECK(!driving());
+    CHECK(printed("ERR: ESTOP"));
+    Serial.in.clear();
+    run(100);
+    CHECK(!driving());
 
     // STATUS carries the state, and its longest line fits the buffer.
     hostLevel[ESTOP] = LOW;

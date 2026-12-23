@@ -81,7 +81,9 @@ While D2 is LOW the output is off, `ON` answers `ERR: ESTOP`, and the status
 LED is red. Once D2 has been HIGH for 25 ms, `ON` restarts the output; it never
 restarts by itself. The mode and setpoint stay as they were.
 
-Serial at 115200 baud, one command per line:
+Serial at 115200 baud, one command per line. The sketch takes one line
+per loop pass, and none while it prints STATUS, so wait for each reply before
+the next command:
 
 | Command | Does |
 |---|---|
