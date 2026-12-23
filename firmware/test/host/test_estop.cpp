@@ -1,5 +1,5 @@
 // The e-stop on D2: LOW holds the output off, and only HIGH and a new ON
-// bring it back.
+// bring it back. Also the over-voltage cut-off and the serial commands.
 #include <Arduino.h>
 #include "check.h"
 
@@ -41,6 +41,11 @@ static void send(const char *line)
 }
 // The A0 reading for an output of this many volts, rounded down.
 static void vout(float v) { hostAnalog[A0] = (int)(v / 3 * 1023 / 5); }
+static bool refused(const char *line)
+{
+    send(line);
+    return printed("ERR: ") && !printed("OK: ");
+}
 // The e-stop pressed for control reads 3 to 29, a stop shorter than a flood of
 // commands.
 static int reads;
@@ -172,6 +177,33 @@ int main()
     send("ON");
     CHECK(duty == 257);
 
+    // A number that is malformed or out of range changes nothing.
+    for (const char *bad : {"SETV nan", "SETV inf", "SETV abc", "SETV 5x", "SETV -1", "SETV 12.1",
+                            "SET abc", "SET 5x", "SET -5", "SET 256", "SET 99999999999", "SET 1.5"})
+        CHECK(refused(bad));
+    CHECK(!regulate && duty == 257);
+    for (const char *bad : {"SETTOP 1", "SETTOP 16999", "SETTOP 23001", "SETTOP 20k", "SETTOP nan"})
+        CHECK(refused(bad));
+    CHECK(R_TOP_OHM == 20000.0f);
+    send("SETV 0");
+    CHECK(printed("OK: V=0.00"));
+    send("SETV 12");
+    CHECK(printed("OK: V=12.00"));
+    send("SET 0");
+    CHECK(printed("OK: PWM=0"));
+    send("SET 255");
+    CHECK(printed("OK: PWM=255"));
+
+    // At the lowest SETTOP the 13 V limit is still inside A0's range.
+    send("SETTOP 17000");
+    CHECK(printed("OK: RTOP=17000"));
+    hostAnalog[A0] = 1022;
+    run(100);
+    CHECK(!driving());
+    CHECK(printed("ERR: OV"));
+    vout(0);
+    send("SETTOP 20000");
+
     // A flood of commands does not hide a stop: one line per loop pass.
     send("SET 128");
     send("ON");
@@ -193,7 +225,7 @@ int main()
     hostLevel[ESTOP] = LOW;
     run(5);
     hostAnalog[A0] = 1023;
-    send("SETTOP 2147483647");
+    send("SETTOP 23000");
     send("SETV 12");
     v_ramp = 12.0f;
     send("STATUS");

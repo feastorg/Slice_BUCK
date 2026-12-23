@@ -9,6 +9,7 @@
 // the line HIGH again and a new ON to restart.
 //============================================================
 #include <bread_slice_core.h>
+#include <bsc_parse.h>
 #include <bsc_status_led.h>
 
 //---------------- Config & Pins ----------------
@@ -27,6 +28,11 @@ const int   ADC_MAX     = 1023;
 // Divider (Vout -->[R_TOP]--> A0 -->[R_BOT]--> GND), R7 / R8
 float R_TOP_OHM = 20000.0f;     // R7, set via SETTOP to calibrate
 const float R_BOT_OHM = 10000.0f; // R8
+// SETTOP's range, 15 % each way: 1 % resistors and a 5 V rail (the ADC
+// reference) from 4.6 to 5.4 V. A low value makes Vout read low, and at
+// 16000 a full-scale A0 is 13 V, so the OV_ABS cut-off could never trip.
+const long R_TOP_MIN = 17000;
+const long R_TOP_MAX = 23000;
 
 // PWM: Timer1 mode 14 (fast PWM, TOP = ICR1), no prescaler
 const uint16_t PWM_TOP      = 511;   // 16 MHz / 512 = 31.25 kHz
@@ -60,8 +66,8 @@ unsigned long t_lastPrint = 0;
 // print takes up to 0.6 ms here) and sent at most 16 bytes per pass,
 // never more than Serial.availableForWrite(), so the 1 ms control step
 // never waits on the 64-byte TX buffer. 16 bytes a pass outruns the
-// 11.5 bytes/ms of 115200 baud. The longest line is 150 bytes (SETTOP
-// 2147483647 under SETV).
+// 11.5 bytes/ms of 115200 baud. The longest line is 135 bytes (full
+// scale on A0 under SETV).
 struct LineBuf : public Print {
   char b[160];
   uint8_t len = 0, sent = 0;
@@ -256,8 +262,8 @@ void handleLine(String s) {
     return;
   }
   if (s.startsWith("SETV ")) {
-    float v = s.substring(5).toFloat();
-    if (v < 0.0f || v > VOUT_MAX) { Serial.println(F("ERR: SETV 0-12")); return; }
+    float v;
+    if (!bsc::parseFloat(s.c_str() + 5, 0.0f, VOUT_MAX, &v)) { Serial.println(F("ERR: SETV 0-12")); return; }
     if (!regulate) { v_ramp = readVout(); integ = duty; }
     regulate = true;
     v_target = v;
@@ -267,21 +273,21 @@ void handleLine(String s) {
   }
   if (s.startsWith("SET ")) {
     // open loop: 0-255 scaled onto the 9-bit timer
-    int val = constrain(s.substring(4).toInt(), 0, 255);
+    long val;
+    if (!bsc::parseLong(s.c_str() + 4, 0, 255, &val)) { Serial.println(F("ERR: SET 0-255")); return; }
     regulate = false;
-    openDuty = (int)(((long)val * PWM_TOP + 127) / 255);
+    openDuty = (int)((val * PWM_TOP + 127) / 255);
     applyDuty(openDuty);
     Serial.print(F("OK: PWM="));
     Serial.println(val);
     return;
   }
   if (s.startsWith("SETTOP ")) {
-    long rt = s.substring(7).toInt();
-    if (rt > 0) {
-      R_TOP_OHM = (float)rt;
-      Serial.print(F("OK: RTOP="));
-      Serial.println((long)R_TOP_OHM);
-    } else Serial.println(F("ERR: RTOP"));
+    long rt;
+    if (!bsc::parseLong(s.c_str() + 7, R_TOP_MIN, R_TOP_MAX, &rt)) { Serial.println(F("ERR: SETTOP 17000-23000")); return; }
+    R_TOP_OHM = (float)rt;
+    Serial.print(F("OK: RTOP="));
+    Serial.println(rt);
     return;
   }
   if (s.equalsIgnoreCase("STATUS")) {

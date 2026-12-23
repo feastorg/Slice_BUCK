@@ -83,7 +83,8 @@ restarts by itself. The mode and setpoint stay as they were.
 
 Serial at 115200 baud, one command per line. The sketch takes one line
 per loop pass, and none while it prints STATUS, so wait for each reply before
-the next command:
+the next command. A number that is malformed or out of range answers `ERR` and
+changes nothing.
 
 | Command | Does |
 |---|---|
@@ -91,7 +92,7 @@ the next command:
 | `OFF` | Disable the output (D9 low, Q1 off). |
 | `SETV <0-12>` | Regulate Vout to this many volts. The setpoint ramps at 5 V/s. |
 | `SET <0-255>` | Open-loop duty (0-255 scaled onto the 9-bit timer); leaves SETV. |
-| `SETTOP <ohm>` | Calibrate the divider's top resistor (default 20000). |
+| `SETTOP <ohm>` | Calibrate the divider's top resistor, 17000-23000 (default 20000). The range covers 1 % resistors and a 5 V rail from 4.6 to 5.4 V, and keeps the 13 V cut-off inside A0's range. |
 | `STATUS` | Print the state; also printed once a second. |
 
 Over-voltage cut-off: if Vout stays above 13 V, or more than 1 V above the SETV
