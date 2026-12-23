@@ -18,6 +18,8 @@ hardware:
     form_factor: nano
   core: v1
   heights:
+    C5: 13.0
+    C9: 12.5
     L2: 21.34
 interfaces:
   host:
