@@ -2537,6 +2537,17 @@
 				)
 			)
 		)
+		(property "LCSC" "hand"
+			(at 53.34 58.42 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "8e417c4f-8cc3-4d7a-ac0c-23db6a05bb8d")
 		)
@@ -2705,7 +2716,18 @@
 				)
 			)
 		)
-		(property "MPN" "GRM31CR71E106KA12L"
+		(property "MPN" "1206B106K250CT"
+			(at 63.5 58.42 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C2443257"
 			(at 63.5 58.42 0)
 			(hide yes)
 			(show_name no)
@@ -2884,7 +2906,18 @@
 				)
 			)
 		)
-		(property "MPN" "RC0805FR-7W2K2L"
+		(property "MPN" "0805W8F2201T5E"
+			(at 81.28 54.61 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17520"
 			(at 81.28 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -2987,6 +3020,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C151826"
+			(at 93.98 63.5 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "26b6d967-ea4a-42ae-81b6-45854ca5a179")
 		)
@@ -3073,6 +3117,17 @@
 			)
 		)
 		(property "MPN" "MMBT4403-7-F"
+			(at 93.98 73.66 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C85183"
 			(at 93.98 73.66 0)
 			(hide yes)
 			(show_name no)
@@ -3264,7 +3319,18 @@
 				)
 			)
 		)
-		(property "MPN" "2N7002-7-F"
+		(property "MPN" "2N7002"
+			(at 78.74 76.2 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C8545"
 			(at 78.74 76.2 0)
 			(hide yes)
 			(show_name no)
@@ -3466,7 +3532,18 @@
 				)
 			)
 		)
-		(property "MPN" "RC0805FR-07100RL"
+		(property "MPN" "0805W8F1000T5E"
+			(at 67.31 76.2 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17408"
 			(at 67.31 76.2 0)
 			(hide yes)
 			(show_name no)
@@ -3568,7 +3645,18 @@
 				)
 			)
 		)
-		(property "MPN" "RC0805FR-0710KL"
+		(property "MPN" "0805W8F1002T5E"
+			(at 71.12 80.01 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17414"
 			(at 71.12 80.01 0)
 			(hide yes)
 			(show_name no)
@@ -3762,7 +3850,18 @@
 				)
 			)
 		)
-		(property "MPN" "RC0805FR-0722RL"
+		(property "MPN" "0805W8F220JT5E"
+			(at 104.14 68.58 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17561"
 			(at 104.14 68.58 0)
 			(hide yes)
 			(show_name no)
@@ -3882,6 +3981,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C154901"
+			(at 119.38 68.58 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "3efe0626-f5f2-4b5d-be2a-abf122136644")
 		)
@@ -3976,7 +4086,18 @@
 				)
 			)
 		)
-		(property "MPN" "RC0805FR-0710KL"
+		(property "MPN" "0805W8F1002T5E"
+			(at 111.76 59.69 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17414"
 			(at 111.76 59.69 0)
 			(hide yes)
 			(show_name no)
@@ -4175,6 +4296,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C85100"
+			(at 127.0 82.55 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "fdd6f010-0ded-4565-99d2-992262626a12")
 		)
@@ -4342,6 +4474,17 @@
 				)
 			)
 		)
+		(property "LCSC" "hand"
+			(at 140.97 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "0146743b-ee1a-4f74-8b7f-851b07baa3af")
 		)
@@ -4471,6 +4614,17 @@
 			)
 		)
 		(property "MPN" "EEU-FC1V101"
+			(at 152.4 82.55 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "hand"
 			(at 152.4 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -4639,7 +4793,18 @@
 				)
 			)
 		)
-		(property "MPN" "RC2010FK-071KL"
+		(property "MPN" "FRC2010F1001TS"
+			(at 165.1 82.55 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C2974087"
 			(at 165.1 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -4808,7 +4973,18 @@
 				)
 			)
 		)
-		(property "MPN" "RC0805FR-0720KL"
+		(property "MPN" "0805W8F2002T5E"
+			(at 177.8 82.55 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C4328"
 			(at 177.8 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -4900,7 +5076,18 @@
 				)
 			)
 		)
-		(property "MPN" "RC0805FR-0710KL"
+		(property "MPN" "0805W8F1002T5E"
+			(at 177.8 93.98 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17414"
 			(at 177.8 93.98 0)
 			(hide yes)
 			(show_name no)
@@ -5095,7 +5282,18 @@
 				)
 			)
 		)
-		(property "MPN" "CL21B104KBCNNNC"
+		(property "MPN" "CC0805KRX7R9BB104"
+			(at 193.04 93.98 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C49678"
 			(at 193.04 93.98 0)
 			(hide yes)
 			(show_name no)
@@ -5353,7 +5551,18 @@
 				)
 			)
 		)
-		(property "MPN" "2N7002-7-F"
+		(property "MPN" "2N7002"
+			(at 78.74 91.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C8545"
 			(at 78.74 91.44 0)
 			(hide yes)
 			(show_name no)

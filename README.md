@@ -66,10 +66,8 @@ into a loaf.
 
 - Built: not yet built. The silkscreen title reads "G3 r1 12-2026".
 - Tested: no bench records. The switch stage has a SPICE check (see Use).
-- Known issues: [#8](https://github.com/feastorg/Slice_BUCK/issues/8)
-  (core buck values, input parts, part numbers and the silk title, left
-  after core v1) and [#4](https://github.com/feastorg/Slice_BUCK/issues/4)
-  (L2's footprint pitch does not match the Bourns 1130 leads).
+- Known issues: [#10](https://github.com/feastorg/Slice_BUCK/issues/10)
+  (the sketch does not read the e-stop).
 
 ## Use
 
