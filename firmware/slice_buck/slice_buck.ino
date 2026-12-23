@@ -5,11 +5,20 @@
 // D9 high = Q1 on. D9 low or floating = Q1 off.
 // Serial control; SETV regulates Vout on A0 (PI loop, slew limit,
 // over-voltage cut-off). Timer0 (millis) is untouched.
+// The bus e-stop on D2 (LOW = stop) turns the output off; it takes
+// the line HIGH again and a new ON to restart.
 //============================================================
+#include <bread_slice_core.h>
+#include <bsc_status_led.h>
 
 //---------------- Config & Pins ----------------
 const uint8_t PIN_FB  = A0;     // divider tap
 const uint8_t PIN_PWM = 9;      // OC1A -> R2 -> Q3 gate driver
+const uint8_t PIN_ESTOP = 2;    // U2's buffered e-stop, LOW = stop
+
+// No internal pull-up: it would hold an open line at run
+bsc::EStop estop(PIN_ESTOP, bsc::EStop::NoPullUp);
+bsc::StatusLed statusLed;       // D1 on D5
 
 // ADC & supply
 const float ADC_REF_V   = 5.0f; // Nano default AREF (+5V rail)
@@ -39,6 +48,7 @@ float v_target  = 0.0f;   // requested
 float v_ramp    = 0.0f;   // slewed setpoint the loop follows
 float integ     = 0.0f;   // integrator, counts
 uint8_t ovHits  = 0;
+bool  ovTripped = false;  // over-voltage cut-off, until ON
 
 // Timing
 const unsigned long CTRL_MS  = 1;
@@ -50,7 +60,7 @@ unsigned long t_lastPrint = 0;
 // print takes up to 0.6 ms here) and sent at most 16 bytes per pass,
 // never more than Serial.availableForWrite(), so the 1 ms control step
 // never waits on the 64-byte TX buffer. 16 bytes a pass outruns the
-// 11.5 bytes/ms of 115200 baud. The longest line is 142 bytes (SETTOP
+// 11.5 bytes/ms of 115200 baud. The longest line is 150 bytes (SETTOP
 // 2147483647 under SETV).
 struct LineBuf : public Print {
   char b[160];
@@ -135,6 +145,15 @@ void shutdownOutput(const __FlashStringHelper *why, float v) {
   Serial.println(F("V, output off"));
 }
 
+// The e-stop turns the output off as OFF does: the mode and setpoint stay,
+// and nothing restarts on release until ON.
+void onEstop(bsc::EStop::Event e) {
+  if (e != bsc::EStop::Pressed) return;
+  const bool mode = regulate;
+  shutdownOutput(F("ESTOP"), readVout());
+  regulate = mode;
+}
+
 // 1 ms control step: over-voltage check always, PI loop under SETV
 void controlStep() {
   float v = readVout();
@@ -147,6 +166,7 @@ void controlStep() {
     ovHits = ov ? (ovHits < 255 ? ovHits + 1 : 255) : 0;
     if (ovHits >= OV_COUNT) {
       ovHits = 0;
+      ovTripped = true;
       shutdownOutput(F("OV"), v);
       return;
     }
@@ -174,6 +194,8 @@ void formatStatusPart() {
       statusOut.len = statusOut.sent = 0;
       statusOut.print(F("STATUS | run:"));
       statusOut.print(enabled ? "1" : "0");
+      statusOut.print(F(" estop:"));
+      statusOut.print(estop.asserted() ? "1" : "0");
       statusOut.print(F(" mode:"));
       statusOut.print(regulate ? F("SETV") : F("SET"));
       statusOut.print(F(" duty:"));
@@ -221,8 +243,10 @@ void handleLine(String s) {
   if (s.length() == 0) return;
 
   if (s.equalsIgnoreCase("ON")) {
+    if (estop.asserted()) { Serial.println(F("ERR: ESTOP")); return; }
     enabled = true;
     ovHits = 0;
+    ovTripped = false;
     if (regulate) { v_ramp = readVout(); integ = duty; }
     else applyDuty(openDuty);
     Serial.println(F("OK: ON"));
@@ -287,13 +311,21 @@ void pollSerial() {
 //---------------- Arduino ----------------
 void setup() {
   pwmInit();               // first: Q1 stays off
+  estop.begin();
+  statusLed.begin();
+  statusLed.set(bsc::StatusLed::Boot);
   Serial.begin(115200);
-  delay(50);
+  // sampled through the boot second, so a line held LOW at power-up is
+  // asserted before loop() runs
+  bsc::bootWait(estop, 1000, onEstop);
   Serial.print(F("Buck ready. "));
   Serial.println(HELP);
 }
 
 void loop() {
+  onEstop(estop.poll(millis()));
+  statusLed.set(bsc::StatusLed::stateFor(estop.asserted(), ovTripped));
+
   // commands wait until STATUS is out and the TX buffer is empty, so a
   // reply never lands inside a STATUS line, and one of up to 63 bytes
   // never waits for room

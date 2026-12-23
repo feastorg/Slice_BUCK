@@ -1,0 +1,127 @@
+// The e-stop on D2: LOW holds the output off, and only HIGH and a new ON
+// bring it back.
+#include <Arduino.h>
+#include "check.h"
+
+// Timer1, as the sketch uses it.
+uint8_t TCCR1A, TCCR1B;
+uint16_t ICR1, OCR1A;
+enum { WGM11 = 1, COM1A1 = 7, CS10 = 0, WGM12 = 3, WGM13 = 4 };
+
+// The Arduino builder declares a sketch's functions; here only this one is
+// used before it is defined.
+void formatStatusPart();
+#include "../../slice_buck/slice_buck.ino"
+
+static const int ESTOP = 2, PWM = 9;
+
+static bool driving() { return (TCCR1A & _BV(COM1A1)) || hostLevel[PWM] == HIGH; }
+// The status LED's last frame, green-red-blue.
+static bool ledRed() { return bsc_host_led_frame[1] == 50 && bsc_host_led_frame[0] == 0; }
+static bool ledAmber() { return bsc_host_led_frame[1] == 50 && bsc_host_led_frame[0] == 16; }
+static bool ledGreen() { return bsc_host_led_frame[1] == 0 && bsc_host_led_frame[0] == 25; }
+static bool printed(const char *s) { return Serial.out.find(s) != std::string::npos; }
+
+static void run(int ms)
+{
+    while (ms--)
+    {
+        hostMs++;
+        loop();
+    }
+}
+static void send(const char *line)
+{
+    Serial.out.clear();
+    Serial.in += line;
+    Serial.in += "\n";
+    // A command waits while a STATUS line goes out.
+    for (int i = 0; i < 50 && !Serial.in.empty(); i++)
+        run(1);
+}
+static void boot(int level)
+{
+    hostLevel[ESTOP] = level;
+    hostMsStep = 1;
+    setup();
+    hostMsStep = 0;
+}
+
+int main()
+{
+    // Held at power-up.
+    boot(LOW);
+    CHECK(hostMode[ESTOP] == INPUT);
+    CHECK(!driving());
+    send("SET 128");
+    send("ON");
+    CHECK(printed("ERR: ESTOP"));
+    CHECK(!driving());
+    CHECK(ledRed());
+
+    // Released: still off until ON.
+    hostLevel[ESTOP] = HIGH;
+    run(100);
+    CHECK(!driving());
+    send("ON");
+    CHECK(printed("OK: ON"));
+    CHECK(driving());
+    CHECK(ledGreen());
+
+    // One LOW sample stops it, open loop.
+    hostLevel[ESTOP] = LOW;
+    run(1);
+    CHECK(!driving());
+    CHECK(printed("ERR: ESTOP"));
+    hostLevel[ESTOP] = HIGH;
+    run(1);
+    send("ON"); // inside the 25 ms release debounce
+    CHECK(!driving());
+    run(100);
+    CHECK(!driving());
+
+    // Regulating: a stop drops the integrator, and ON goes back to the SETV
+    // setpoint, not to the SET duty from before.
+    send("SETV 5");
+    send("ON");
+    run(500);
+    CHECK(duty == PWM_TOP); // Vout reads 0, so the loop is wound up
+    hostLevel[ESTOP] = LOW;
+    run(1000);
+    CHECK(!driving());
+    CHECK(integ == 0.0f);
+    hostLevel[ESTOP] = HIGH;
+    run(100);
+    CHECK(!driving());
+    send("ON");
+    CHECK(regulate);
+    CHECK(duty < 20);
+
+    // An over-voltage cut-off shows amber until ON.
+    hostAnalog[A0] = 1023;
+    run(100);
+    CHECK(!driving());
+    CHECK(printed("ERR: OV"));
+    CHECK(ledAmber());
+    hostAnalog[A0] = 0;
+    send("ON");
+    run(1);
+    CHECK(ledGreen());
+
+    // STATUS carries the state, and its longest line fits the buffer.
+    hostLevel[ESTOP] = LOW;
+    run(5);
+    hostAnalog[A0] = 1023;
+    send("SETTOP 2147483647");
+    send("SETV 12");
+    v_ramp = 12.0f;
+    send("STATUS");
+    run(50);
+    CHECK(printed(" estop:1 "));
+    const size_t from = Serial.out.find("STATUS |");
+    const size_t to = Serial.out.find("\r\n", from);
+    CHECK(from != std::string::npos && to != std::string::npos);
+    printf("longest STATUS line seen: %zu bytes\n", to + 2 - from);
+    CHECK(to + 2 - from < sizeof statusOut.b);
+    return checkReport("test_estop");
+}
