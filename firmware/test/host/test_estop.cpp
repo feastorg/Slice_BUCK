@@ -39,6 +39,8 @@ static void send(const char *line)
     for (int i = 0; i < 50 && !Serial.in.empty(); i++)
         run(1);
 }
+// The A0 reading for an output of this many volts, rounded down.
+static void vout(float v) { hostAnalog[A0] = (int)(v / 3 * 1023 / 5); }
 // The e-stop pressed for control reads 3 to 29, a stop shorter than a flood of
 // commands.
 static int reads;
@@ -88,6 +90,11 @@ int main()
     run(100);
     CHECK(!driving());
 
+    // The stop left SET mode and its duty.
+    CHECK(!regulate);
+    send("ON");
+    CHECK(duty == 257);
+
     // Regulating: a stop drops the integrator, and ON goes back to the SETV
     // setpoint, not to the SET duty from before.
     send("SETV 5");
@@ -115,6 +122,55 @@ int main()
     send("ON");
     run(1);
     CHECK(ledGreen());
+
+    // It trips on more than 1 V above the SETV setpoint, for 50 samples in a
+    // row, and ON goes back to regulating, not to the last SET duty.
+    send("OFF");
+    send("SET 255");
+    send("SETV 5");
+    send("ON");
+    run(1100); // the setpoint has ramped to 5 V, and the loop is wound up
+    CHECK(v_ramp == 5.0f && duty == PWM_TOP);
+    Serial.out.clear();
+    vout(5.99f);
+    run(60);
+    CHECK(driving());
+    vout(0);
+    run(200);
+    vout(6.05f);
+    run(49);
+    CHECK(driving());
+    vout(5);
+    run(1);
+    vout(6.05f);
+    run(49);
+    CHECK(driving());
+    CHECK(!printed("ERR: OV"));
+    run(1);
+    CHECK(!driving());
+    CHECK(printed("ERR: OV"));
+    run(100);
+    send("STATUS");
+    run(50);
+    CHECK(printed("run:0 ") && printed("mode:SETV ") && printed("target:5.00V"));
+    vout(0);
+    send("ON");
+    CHECK(regulate);
+    run(30);
+    CHECK(driving() && duty < 20);
+
+    // In SET mode only the 13 V limit applies, and ON restores the duty.
+    send("SET 128");
+    vout(12.9f);
+    run(100);
+    CHECK(driving());
+    vout(13.1f);
+    run(100);
+    CHECK(!driving());
+    CHECK(!regulate);
+    vout(0);
+    send("ON");
+    CHECK(duty == 257);
 
     // A flood of commands does not hide a stop: one line per loop pass.
     send("SET 128");

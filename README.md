@@ -96,7 +96,8 @@ the next command:
 
 Over-voltage cut-off: if Vout stays above 13 V, or more than 1 V above the SETV
 setpoint while the stage is still switching, for 50 ms, the output turns off and
-the sketch prints `ERR: OV`. The status LED is amber until `ON` restarts it.
+the sketch prints `ERR: OV`. The status LED is amber until `ON` restarts it. The
+mode and setpoint stay, so after a trip under SETV, `ON` regulates again.
 
 The switch stage has a SPICE check in `hardware/sim/`: run
 `python3 hardware/sim/check.py` from the repo root with `kicad-cli` and

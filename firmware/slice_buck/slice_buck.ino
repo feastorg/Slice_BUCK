@@ -129,9 +129,10 @@ float readVout() {
   return estimateVout(adcToVolts(analogRead(PIN_FB)));
 }
 
+// Turns the output off as OFF does: the mode and setpoint stay, and nothing
+// restarts until ON.
 void shutdownOutput(const __FlashStringHelper *why, float v) {
   enabled = false;
-  regulate = false;
   integ = 0.0f;
   applyDuty(0);
   // output is off: finish any STATUS line so ERR starts a line of its own
@@ -145,13 +146,8 @@ void shutdownOutput(const __FlashStringHelper *why, float v) {
   Serial.println(F("V, output off"));
 }
 
-// The e-stop turns the output off as OFF does: the mode and setpoint stay,
-// and nothing restarts on release until ON.
 void onEstop(bsc::EStop::Event e) {
-  if (e != bsc::EStop::Pressed) return;
-  const bool mode = regulate;
-  shutdownOutput(F("ESTOP"), readVout());
-  regulate = mode;
+  if (e == bsc::EStop::Pressed) shutdownOutput(F("ESTOP"), readVout());
 }
 
 // 1 ms control step: over-voltage check always, PI loop under SETV
