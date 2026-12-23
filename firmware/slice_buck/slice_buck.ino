@@ -7,7 +7,10 @@
 // over-voltage cut-off). Timer0 (millis) is untouched.
 // The bus e-stop on D2 (LOW = stop) turns the output off; it takes
 // the line HIGH again and a new ON to restart.
+// A hardware watchdog resets the Nano if the loop hangs: D9 floats, so
+// Q1 goes off, and the sketch starts with the output off.
 //============================================================
+#include <avr/wdt.h>
 #include <bread_slice_core.h>
 #include <bsc_parse.h>
 #include <bsc_status_led.h>
@@ -314,7 +317,8 @@ void pollSerial() {
 
 //---------------- Arduino ----------------
 void setup() {
-  pwmInit();               // first: Q1 stays off
+  wdt_disable();
+  pwmInit();               // Q1 stays off
   estop.begin();
   statusLed.begin();
   statusLed.set(bsc::StatusLed::Boot);
@@ -322,11 +326,20 @@ void setup() {
   // sampled through the boot second, so a line held LOW at power-up is
   // asserted before loop() runs
   bsc::bootWait(estop, 1000, onEstop);
-  Serial.print(F("Buck ready. "));
+  // on a line of its own even if a reset cut one short, and with what a
+  // reset loses, so a controller can tell that one happened
+  Serial.println();
+  Serial.print(F("Buck ready. Output off, SET 0, SETTOP "));
+  Serial.print(R_TOP_OHM, 0);
+  Serial.print(F(". "));
   Serial.println(HELP);
+  // the longest loop pass is 11.4 ms in simulation: a stop that finishes a
+  // STATUS line
+  wdt_enable(WDTO_250MS);
 }
 
 void loop() {
+  wdt_reset();
   onEstop(estop.poll(millis()));
   statusLed.set(bsc::StatusLed::stateFor(estop.asserted(), ovTripped));
 

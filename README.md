@@ -81,6 +81,15 @@ While D2 is LOW the output is off, `ON` answers `ERR: ESTOP`, and the status
 LED is red. Once D2 has been HIGH for 25 ms, `ON` restarts the output; it never
 restarts by itself. The mode and setpoint stay as they were.
 
+Watchdog: a 250 ms hardware watchdog resets the Nano if the loop hangs. D9 then
+floats, so Q1 goes off, and the sketch starts with the output off. A reset loses
+the SETV setpoint, the SET duty and the `SETTOP` calibration. The sketch says so
+on serial: a line that starts `Buck ready.` means that it has just started. Send
+`SETTOP`, the setpoint and `ON` again after one. Recovery needs a Nano with the
+"New Bootloader" (optiboot): the old one (ATmegaBOOT) leaves the watchdog
+running after the reset, so the Nano keeps resetting. I read that in the
+bootloaders' sources and have not tested it.
+
 Serial at 115200 baud, one command per line. The sketch takes one line
 per loop pass, and none while it prints STATUS, so wait for each reply before
 the next command. A number that is malformed or out of range answers `ERR` and

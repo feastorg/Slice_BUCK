@@ -1,5 +1,6 @@
 // The e-stop on D2: LOW holds the output off, and only HIGH and a new ON
-// bring it back. Also the over-voltage cut-off and the serial commands.
+// bring it back. Also the over-voltage cut-off, the serial commands and the
+// watchdog.
 #include <Arduino.h>
 #include "check.h"
 
@@ -62,10 +63,35 @@ static void boot(int level)
     hostMsStep = 0;
 }
 
+static int disables, enables;
+static unsigned long enabledAt;
+static void onDisable()
+{
+    disables++;
+    CHECK(hostMode[PWM] == -1); // before anything else in setup()
+}
+static void onEnable()
+{
+    enables++;
+    enabledAt = hostMs;
+}
+
 int main()
 {
+    // The watchdog, still on after its own reset, goes off first and comes on
+    // after the boot second. The start line says what a reset lost.
+    hostWdtOn = true;
+    hostOnWdtDisable = onDisable;
+    hostOnWdtEnable = onEnable;
     // Held at power-up.
     boot(LOW);
+    CHECK(disables == 1 && enables == 1);
+    CHECK(enabledAt >= 1000);
+    CHECK(hostWdtOn && hostWdtTimeout == WDTO_250MS);
+    CHECK(hostWdtResets == 0);
+    run(10);
+    CHECK(hostWdtResets == 10);
+    CHECK(printed("\r\nBuck ready. Output off, SET 0, SETTOP 20000. CMDS: "));
     CHECK(hostMode[ESTOP] == INPUT);
     CHECK(!driving());
     send("SET 128");
