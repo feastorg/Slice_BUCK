@@ -67,19 +67,24 @@ into a loaf.
 - Built: not yet built. The silkscreen title reads "G3 r1 12-2026".
 - Assembly: solder D1 after the JLC panel's rails are off and the edge is
   sanded; a break-off tab sits partly in front of it.
-- Tested: no bench records. The switch stage has a SPICE check (see Use).
-- Known issues: [#10](https://github.com/feastorg/Slice_BUCK/issues/10)
-  (the sketch does not read the e-stop).
+- Tested: no bench records, and the firmware has not run on a board. The
+  switch stage has a SPICE check and the e-stop handling host tests (see Use).
 
 ## Use
 
 Firmware: `firmware/slice_buck/slice_buck.ino`, a serial sketch. It does
-not yet read the e-stop on D2 or answer on the slot I2C bus. G3 firmware
-must read the e-stop with no internal pull-up, as
-[Slice firmware](https://github.com/feastorg/bread-infra/blob/main/spec/slice/firmware.md#e-stop-polarity)
-requires.
+not answer on the slot I2C bus yet. Build it with `pio run` in `firmware/`;
+`make -C test/host` there runs its host tests, after `pio pkg install`.
 
-Serial at 115200 baud, one command per line:
+E-stop: the sketch reads D2 on every loop pass, with no internal pull-up.
+While D2 is LOW the output is off, `ON` answers `ERR: ESTOP`, and the status
+LED is red. Once D2 has been HIGH for 25 ms, `ON` restarts the output; it never
+restarts by itself. The mode and setpoint stay as they were.
+
+Serial at 115200 baud, one command per line. The sketch takes one line
+per loop pass, and none while it prints STATUS, so wait for each reply before
+the next command. A number that is malformed or out of range answers `ERR` and
+changes nothing.
 
 | Command | Does |
 |---|---|
@@ -87,12 +92,13 @@ Serial at 115200 baud, one command per line:
 | `OFF` | Disable the output (D9 low, Q1 off). |
 | `SETV <0-12>` | Regulate Vout to this many volts. The setpoint ramps at 5 V/s. |
 | `SET <0-255>` | Open-loop duty (0-255 scaled onto the 9-bit timer); leaves SETV. |
-| `SETTOP <ohm>` | Calibrate the divider's top resistor (default 20000). |
+| `SETTOP <ohm>` | Calibrate the divider's top resistor, 17000-23000 (default 20000). The range covers 1 % resistors and a 5 V rail from 4.6 to 5.4 V, and keeps the 13 V cut-off inside A0's range. |
 | `STATUS` | Print the state; also printed once a second. |
 
 Over-voltage cut-off: if Vout stays above 13 V, or more than 1 V above the SETV
 setpoint while the stage is still switching, for 50 ms, the output turns off and
-the sketch prints `ERR: OV`. Send `ON` to restart.
+the sketch prints `ERR: OV`. The status LED is amber until `ON` restarts it. The
+mode and setpoint stay, so after a trip under SETV, `ON` regulates again.
 
 The switch stage has a SPICE check in `hardware/sim/`: run
 `python3 hardware/sim/check.py` from the repo root with `kicad-cli` and
