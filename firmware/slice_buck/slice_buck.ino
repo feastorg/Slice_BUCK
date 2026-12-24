@@ -55,9 +55,11 @@ const float OV_ABS       = 13.0f;   // or above this in any mode
 const float OV_FALLING   = 0.2f;    // with duty 0, Vout falling this far is no fault
 const uint8_t OV_COUNT   = 50;      // consecutive 1 ms samples
 // Cut off if Vout reads under this part of the setpoint at full duty: A0
-// has lost Vout (R7 open, R8 shorted), or there is no 12 V. A 9.8 V bus at
-// 3 A still gives 9.5 V, 79 % of the highest setpoint.
-const float UV_PART      = 0.5f;
+// has lost Vout (R7 open, R8 shorted), or the 12 V is missing or low. On a 4 V
+// bus with 3 A drawn Vout is 46 to 51 % of the setpoint, and a Nano on USB
+// alone, at 4.35 V or more, reads that as 53 to 59 %. A 9.8 V bus at 3 A still
+// gives 9.5 V, 79 % of the highest setpoint.
+const float UV_PART      = 0.6f;
 const uint16_t UV_COUNT  = 500;     // consecutive 1 ms samples
 // Cut off sooner if A0 reads 0 at more duty than any start needs. In
 // simulation only a 5 mOhm short still read 0 at 48 counts, for 1 ms.
