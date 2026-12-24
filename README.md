@@ -154,8 +154,9 @@ Once the duty is at 0, each 0.1 V that Vout falls starts the count again. So an 
 only discharges, after a load has been switched off or the setpoint lowered, normally does
 not trip it. The status LED is amber until `ON` restarts it. The mode and setpoint stay, so
 after a trip under SETV, `ON` regulates again. **`ON` takes the voltage it finds on J2 for a
-charged output:** if the fault is still there, no second `ERR: OV` comes. Check `est_vout`
-before and after `ON`.
+charged output:** if the fault is still there, no `ERR: OV` comes, not even the
+first one after a reset or power-up. Check `est_vout` before and after `ON`: with nothing
+wrong it falls to the setpoint.
 
 Under-voltage cut-off: the output turns off the same way, with `ERR: UV`, when Vout
 reads
