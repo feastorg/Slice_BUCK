@@ -8198,7 +8198,7 @@
 				)
 			)
 		)
-		(property "MPN" "RC0805FR-7W2K2L"
+		(property "MPN" "0805W8F2201T5E"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -8210,7 +8210,7 @@
 				)
 			)
 		)
-		(property "LCSC" "hand"
+		(property "LCSC" "C17520"
 			(at 0 0 0)
 			(unlocked yes)
 			(layer "F.Fab")
