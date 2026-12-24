@@ -31,7 +31,7 @@ at the 12 V input.
 |---|---|
 | Input | +12 V bus through J1 (pins 2 and 9). Nothing else. |
 | Output | 0-12 V on J2 (pin 1 +, pin 2 GNDPWR). In regulation up to about 11 V at 3 A; above that the stage goes to 100 % duty, 11.7 V into 4 ohm (2.9 A) in simulation. |
-| Current | Up to 3 A out. At 100 % duty the bus carries the full load current, 3 A, which is the per-slot budget. |
+| Current | Up to 3 A out. At 100 % duty the bus carries the full load current, 3 A. That is half of the 6 A a Loaf supplies in all: add up the stack first, as the [Loaf's README](https://github.com/feastorg/Loaf_x004#power) shows. |
 | Switching | 31.25 kHz from the Nano's D9 (Timer1). |
 | Feedback | Vout through 20.0k / 10.0k to A0, so 12 V out reads 4.00 V. |
 
@@ -82,7 +82,9 @@ into a loaf.
 ## Use
 
 Firmware: `firmware/slice_buck/slice_buck.ino`, a serial sketch. It does
-not answer on the slot I2C bus yet. Build it with `pio run` in `firmware/`;
+not answer on the slot I2C bus yet, so a Loaf's controller cannot reach it: commands
+come over the Nano's USB only. There is no link timeout. If the computer or its cable
+fails, the output stays as it was until the e-stop. Build it with `pio run` in `firmware/`;
 `make -C test/host` there runs its host tests, after `pio pkg install`.
 
 E-stop: the sketch reads D2 on every loop pass, with no internal pull-up.
