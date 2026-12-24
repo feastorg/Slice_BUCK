@@ -879,13 +879,49 @@ int main()
     run(50);
     CHECK(printed("OK: ON\r\n") && driving());
 
+    // An OFF counts whatever is before it in its line, a cut one or too much, and a zero
+    // byte does not hide it. With more text behind it, it does nothing.
+    const int fb = hostAnalog[A0];
+    vout(6);
+    send("SET 128"); // so that no fault cuts it off
+    struct { std::string off; bool off_; } ends[] = {
+        {"OFF", true}, {" off\t\r", true}, {std::string("OFF\0", 4), true}, {"OFF 1", false}, {"OFFF", false}, {"O FF", false}, {"OF", false}, {"OFFS", false}};
+    for (const std::string &cut : {std::string(), std::string("SETV 5"), std::string("ON"), std::string("O"), std::string("OF"), std::string("OFF "),
+                                   std::string("SET\0", 4), std::string(80, 'x'), std::string(110, '7')})
+        for (const auto &e : ends)
+        {
+            if (cut == "O" && e.off == "OF")
+                continue;
+            send("ON");
+            run(50);
+            CHECK(driving());
+            Serial.in = cut.substr(0, 50);
+            run(50);
+            Serial.in = cut.size() > 50 ? cut.substr(50, 40) : "";
+            run(50);
+            Serial.in += cut.size() > 90 ? cut.substr(90) : "";
+            run(50);
+            Serial.out.clear();
+            Serial.in += e.off + "\n";
+            run(50);
+            CHECK(printed("OK: OFF\r\n") == e.off_ && driving() == !e.off_ && enabled == !e.off_);
+            send("STATUS"); // the next line is a new one
+            CHECK(!printed("ERR"));
+        }
+    send("OFF");
+    send("SETV 5");
+    hostAnalog[A0] = fb;
+    send("ON");
+    run(50);
+
     // Of the lines begun before a stop was released an OFF still counts. It
     // clears nothing, and no other one does anything, a SET to 0 included.
     struct { const char *before, *after, *reply; bool off; } offs[] = {
         {"OF", "F\n", "OK: OFF\r\n", true}, {" off ", "\n", "OK: OFF\r\n", true}, {"", "OFF\r\n", "OK: OFF\r\n", true},
         {"OFF", " ON\n", "ERR: STALE", false}, {"O", "N\n", "ERR: STALE", false}, {"SET ", "0\n", "ERR: STALE", false},
         {"SETV 0", "\n", "ERR: STALE", false}, {"STAT", "US\n", "ERR: STALE", false}, {"  ", "\n", "ERR: STALE", false},
-        {"OFF                                        ", "                                        \n", "ERR: STALE", false}};
+        {"OFF                                        ", "                                        \n", "OK: OFF\r\n", true},
+        {"O", "NOFF\n", "OK: OFF\r\n", true}};
     for (const auto &l : offs)
     {
         send("OFF");
@@ -909,6 +945,8 @@ int main()
             run(1);
         CHECK(printed(l.reply) && driving() == !l.off && enabled == !l.off);
         CHECK(tripped && v_target == 5.0f && regulate);
+        send("STATUS"); // the next line is a new one
+        CHECK(!printed("ERR"));
     }
     send("OFF"); // nor does a new one
     CHECK(tripped);

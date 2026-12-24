@@ -124,7 +124,9 @@ status LED is amber until `ON`, and the mode and setpoint stay.
 
 A line begun before a stop was released, or before a cut-off, does not run after it.
 It answers `ERR: STALE, send it again`. Half an `ON` left waiting cannot turn the
-output on. Only an `OFF` always counts, however old it is.
+output on. Only an `OFF` always counts, however old it is, and at the end of any line,
+also behind half a line that was cut: `SETV 5OFF` turns the output off. With anything but
+spaces behind it, it is no `OFF`.
 
 So do not paste a long list of commands: replies are longer than most commands, so
 the sketch falls behind and the paste cuts the output off. Twenty short lines at

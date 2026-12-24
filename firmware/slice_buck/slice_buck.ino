@@ -345,10 +345,28 @@ void formatStatusPart() {
 
 const char HELP[] = "CMDS: ON | OFF | SET <0-255> | SETV <0-12 V> | SETTOP <ohm> | STATUS";
 
-// Of the stale lines only an OFF counts.
+// Follows every byte of the lines. At the end of one that ends in OFF it turns the
+// output off, whatever is before it, and returns true: refused behind a cut line, it
+// would leave the output on.
+bool takeOff(char c) {
+  static uint8_t seen = 0;  // letters of OFF
+  if (c == '\0' || (seen == 3 && (c == ' ' || c == '\t'))) return false;
+  c = toupper(c);
+  if (seen == 3 && (c == '\n' || c == '\r')) {
+    seen = 0;
+    enabled = false;
+    integ = 0.0f;
+    applyDuty(0);
+    Serial.println(F("OK: OFF"));
+    return true;
+  }
+  seen = c == 'O' ? 1 : c == 'F' && (seen == 1 || seen == 2) ? seen + 1 : 0;
+  return false;
+}
+
 void handleLine(String s, bool stale) {
   s.trim();
-  if (stale && !s.equalsIgnoreCase("OFF")) {
+  if (stale) {
     Serial.println(F("ERR: STALE, send it again"));
     return;
   }
@@ -365,13 +383,6 @@ void handleLine(String s, bool stale) {
     ovFrom = readVout();  // perhaps a charged output
     if (regulate) { v_ramp = ovFrom; integ = duty; }
     Serial.println(F("OK: ON"));
-    return;
-  }
-  if (s.equalsIgnoreCase("OFF")) {
-    enabled = false;
-    integ = 0.0f;
-    applyDuty(0);
-    Serial.println(F("OK: OFF"));
     return;
   }
   if (s.startsWith("SETV ")) {
@@ -452,6 +463,12 @@ void pollSerial() {
     if (rxOld) {
       rxOld--;
       rxStale = true;
+    }
+    if (takeOff(c)) {
+      rxLine = "";
+      rxTooLong = false;
+      rxStale = false;
+      return;
     }
     if (c != '\n' && c != '\r') {
       // a zero byte would end the line early
