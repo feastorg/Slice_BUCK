@@ -113,10 +113,10 @@ answers `ERR` and changes nothing.
 
 | Command | Does |
 |---|---|
-| `ON` | Enable the output (resumes SETV regulation or the last SET duty). |
+| `ON` | Enable the output: resumes SETV regulation, or ramps up from 0 to the last SET duty. |
 | `OFF` | Disable the output (D9 low, Q1 off). |
 | `SETV <0-12>` | Regulate Vout to this many volts. The setpoint ramps at 5 V/s. |
-| `SET <0-255>` | Open-loop duty (0-255 scaled onto the 9-bit timer); leaves SETV. |
+| `SET <0-255>` | Open-loop duty (0-255 scaled onto the 9-bit timer); leaves SETV. Goes up in a ramp and down at once, see below. |
 | `SETTOP <ohm>` | Calibrate the divider's top resistor, 17000-23000 (default 20000). The range covers 1 % resistors and a 5 V rail from 4.6 to 5.4 V, and keeps the 13 V cut-off inside A0's range. |
 | `STATUS` | Print the state; also printed once a second. |
 
@@ -171,6 +171,35 @@ For a load that cannot take this, add capacitance at the load, or a clamp.
 To limit it, SETV caps the duty at what the setpoint needs from a 9.8 V bus with 3 A
 drawn. On a lower bus a heavy load can therefore get less than its setpoint. From
 SETV 8.3 up there is no cap.
+
+### What a low bus does
+
+`ERR: UV` looks at Vout, not at the bus. On a bus that stays at 4 V, in simulation:
+
+- With about 3 A drawn (2.5 A at SETV 1), SETV 1, 3.3, 5, 8 and 12 all read under half
+  their setpoint and cut off after 0.51 to 0.55 s. At SETV 1, 3.3 and 5 that is because of
+  the duty cap: Vout is 0.5, 1.5 and 2.3 V. A dip shorter than 0.5 s does not cut off.
+- With nothing connected, SETV 5 stays on at 3.9 V **with no error**. SETV 8 and 12 cut
+  off.
+
+So a lower output than asked for can go unreported: read `est_vout` in STATUS. This holds
+while USB keeps the Nano at 5 V. Without USB its 5 V falls with the bus, the ADC then
+reads Vout too high, and I have not simulated that.
+
+### The duty ramp
+
+`SET`, and `ON` after it, raise the duty by at most 5 counts of 511 per millisecond, from
+the duty in use: about 0.1 s from 0 to 100 %. The last step, from about 97 % to 100 %, is
+taken at once. A step from 0 to 100 % rang L2 and C9 to over 20 V on J2 in simulation, with
+more current in L2 than its 5.5 A rating; with the ramp the peak is 12.3 V.
+
+- Going down, `OFF`, the e-stop and every cut-off are immediate. After one of them the
+  duty is 0, nothing rises until `ON`, and the ramp then starts at 0.
+- The reply `OK: PWM=` comes at once, not when the ramp is done. In STATUS, `duty:` is
+  the duty in use and `target:` the one it goes to.
+- The same `SET` again, or `ON` again, changes nothing. A new `SET` during a ramp goes on
+  from the duty in use, or cuts it if it is above.
+- From SETV to `SET` it starts at the duty that SETV had.
 
 The switch stage has a SPICE check in `hardware/sim/`: run
 `python3 hardware/sim/check.py` from the repo root with `kicad-cli` and
