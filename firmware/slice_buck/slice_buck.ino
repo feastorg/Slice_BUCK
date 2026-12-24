@@ -52,7 +52,7 @@ bool enabled = false;
 const float VOUT_MAX     = 12.0f;   // highest SETV accepted
 const float OV_MARGIN    = 1.0f;    // cut off if Vout > setpoint + this
 const float OV_ABS       = 13.0f;   // or above this in any mode
-const float OV_FALLING   = 0.2f;    // with duty 0, Vout falling this far is no fault
+const float OV_FALLING   = 0.1f;    // with duty 0, Vout falling this far is no fault
 const uint8_t OV_COUNT   = 50;      // consecutive 1 ms samples
 // Cut off if Vout reads under this part of the setpoint at full duty: A0
 // has lost Vout (R7 open, R8 shorted), or the 12 V is missing or low. On a 4 V
@@ -76,9 +76,10 @@ const float KI           = 2.5f;    // counts per volt per 1 ms sample
 const float CEIL_PER_V   = 52.0f;
 const float CEIL_BASE    = 68.0f;
 // Vout this far above the setpoint: the integrator unwinds faster, or a load
-// that is switched off leaves Vout too high for 20 ms.
+// that is switched off leaves Vout too high for longer, near SETV 8 long
+// enough for the 1 V cut-off. Faster still, Vout dips deeper afterwards.
 const float HIGH_MARGIN  = 0.25f;
-const float KI_DOWN      = 3.0f;    // times KI
+const float KI_DOWN      = 4.0f;    // times KI
 uint16_t dutyMax = PWM_TOP;         // this ceiling, as last applied
 // Where nothing caps the duty (SET, and SETV near 12 V) the same line is the
 // least Vout that a duty gives: 9.8 V in, 3 A out. Cut off under this part of
@@ -91,7 +92,8 @@ float v_target  = 0.0f;   // requested
 float v_ramp    = 0.0f;   // slewed setpoint the loop follows
 float integ     = 0.0f;   // integrator, counts
 uint8_t ovHits  = 0;
-float   ovFrom  = 0.0f;   // Vout when the stage last switched
+bool    ovOn    = false;  // over the setpoint, and not only discharging
+float   ovFrom  = 0.0f;   // Vout that a fall or a rise is measured from
 uint16_t uvHits = 0;
 uint8_t deadHits = 0;
 uint8_t busHits = 0;
@@ -219,11 +221,18 @@ void controlStep() {
 
   if (enabled) {
     // Over the slewed setpoint for that long, counted from when the stage was
-    // still switching. Once the loop has the duty at 0, a falling Vout is only
-    // the output capacitor discharging, not a fault; one that stays up is.
-    if (duty > 0) ovFrom = v;
-    bool ov = (v > OV_ABS) || (regulate && v > v_ramp + OV_MARGIN &&
-                               (duty > 0 || (ovHits && v > ovFrom - OV_FALLING)));
+    // still switching, or when Vout has risen that far with the duty at 0. Once
+    // the loop has the duty at 0, a falling Vout is only the output capacitor
+    // discharging, not a fault; one that stays up is.
+    if (!regulate || v <= v_ramp + OV_MARGIN) ovOn = false;
+    else if (duty > 0 || v > ovFrom + OV_MARGIN) ovOn = true;
+    if (duty > 0) {
+      ovFrom = v;
+    } else if (v < ovFrom - OV_FALLING) {
+      ovFrom = v;
+      if (v <= OV_ABS) ovHits = 0;
+    }
+    bool ov = v > OV_ABS || ovOn;
     ovHits = ov ? (ovHits < 255 ? ovHits + 1 : 255) : 0;
     if (ovHits >= OV_COUNT) {
       ovHits = 0;
@@ -343,7 +352,8 @@ void handleLine(String s, bool stale) {
     deadHits = 0;
     busHits = 0;
     tripped = false;
-    if (regulate) { v_ramp = readVout(); integ = duty; }
+    ovFrom = readVout();  // a charged output is no fault
+    if (regulate) { v_ramp = ovFrom; integ = duty; }
     Serial.println(F("OK: ON"));
     return;
   }
