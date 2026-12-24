@@ -68,6 +68,7 @@ static unsigned long enabledAt;
 static void onDisable()
 {
     disables++;
+    CHECK(!hostWdtOn);
     CHECK(hostMode[PWM] == -1); // before anything else in setup()
 }
 static void onEnable()
@@ -91,7 +92,11 @@ int main()
     CHECK(hostWdtResets == 0);
     run(10);
     CHECK(hostWdtResets == 10);
-    CHECK(printed("\r\nBuck ready. Output off, SET 0, SETTOP 20000. CMDS: "));
+    CHECK(printed("\r\nBuck ready. Reset: watchdog. Output off, SET 0, SETTOP 20000. CMDS: "));
+    CHECK(MCUSR == 0);
+    CHECK(!strcmp(reinterpret_cast<const char *>(resetCause(_BV(PORF) | _BV(BORF))), "power-on"));
+    CHECK(!strcmp(reinterpret_cast<const char *>(resetCause(_BV(EXTRF))), "reset pin"));
+    CHECK(!strcmp(reinterpret_cast<const char *>(resetCause(0)), "unknown"));
     CHECK(hostMode[ESTOP] == INPUT);
     CHECK(!driving());
     send("SET 128");
