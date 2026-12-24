@@ -145,10 +145,11 @@ answers `ERR` and changes nothing.
 
 Over-voltage cut-off: the output turns off and the sketch prints `ERR: OV` if Vout
 stays above 13 V for 50 ms, or more than 1 V above the SETV setpoint for 50 ms from
-when the stage was still switching. An output that only discharges, after a load has
-been switched off or the setpoint lowered, normally does not trip it. The status LED is amber
-until `ON` restarts it. The mode and setpoint stay, so after a trip under SETV, `ON`
-regulates again.
+when the stage was still switching. Once the duty is at 0, each 0.1 V that Vout falls
+starts the count again. So an output that only discharges, after a load has been switched
+off or the setpoint lowered, normally does not trip it. The status LED is amber until
+`ON` restarts it. The mode and setpoint stay, so after a trip under SETV, `ON` regulates
+again.
 
 Under-voltage cut-off: the output turns off the same way, with `ERR: UV`, when Vout
 reads
@@ -189,8 +190,8 @@ SETV corrects the output once a millisecond, so fast changes get through. In
 simulation at SETV 5:
 
 - **3 A switched on:** Vout falls to 0.6 V and is back at 95 % after 54 ms.
-- **3 A switched off, 50 Ω left:** a peak of 7.0 V, over 5.5 V for 13 ms, then a dip to 4.3 V. At
-  SETV 3.3 the dip goes to 2.2 V and lasts 55 ms. With nothing left the peak is 7.9 V, over 5.5 V for
+- **3 A switched off, 50 Ω left:** a peak of 7.0 V, over 5.5 V for 11 ms, then a dip to 3.9 V. At
+  SETV 3.3 the dip goes to 1.8 V and lasts 41 ms. With nothing left the peak is 7.8 V, over 5.5 V for
   0.17 s, as only R9 discharges C9. The peak is the energy in L2 and the ringing of the output
   filter: no firmware stops it.
 - **The bus falls to 4 V and comes back within 1 ms:** a peak of 8.3 V with 3 A drawn, 10.1 V with
@@ -222,7 +223,8 @@ Under `SET`, and from SETV 8.3 up, the third case above cuts off first. **It doe
 
 For a load that cannot take this, add a clamp, or capacitance at the load. With 1 mF or
 more there, switching 3 A off with nothing else drawing can end in `ERR: OV` in
-simulation, because Vout stays more than 1 V high for over 50 ms.
+simulation, because Vout stays more than 1 V high for over 50 ms. At SETV 0.5 and below
+it can without that.
 
 To limit it, SETV caps the duty at what the setpoint needs from a 9.8 V bus with 3 A
 drawn. On a lower bus a heavy load can therefore get less than its setpoint. From

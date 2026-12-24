@@ -229,8 +229,50 @@ int main()
     run(2000);
     CHECK(enabled && duty == 0 && !printed("ERR"));
     send("OFF");
-    // At 0.25 V over the setpoint and more, the duty comes down three times as
-    // fast: 2.5 counts per volt and ms below that, 7.5 above.
+    // With the duty at 0, a fall of 0.13 V is enough to say so. 0.07 V is not.
+    for (float fallen : {6.47f, 6.53f})
+    {
+        send("SETV 5");
+        vout(4.5f);
+        send("ON");
+        run(600);
+        vout(6.6f);
+        run(45);
+        CHECK(enabled && duty == 0);
+        vout(fallen);
+        run(4);
+        CHECK(enabled);
+        run(30);
+        CHECK(enabled == (fallen < 6.5f));
+        send("OFF");
+    }
+    // A fall starts the count again, it does not end it: Q1 fails short, and Vout
+    // rings above the bus before it stays there.
+    send("SETV 5");
+    vout(4.5f);
+    send("ON");
+    run(600);
+    Serial.out.clear();
+    vout(12.9f);
+    run(8);
+    vout(12);
+    run(49);
+    CHECK(enabled && duty == 0);
+    run(3);
+    CHECK(!enabled && printed("ERR: OV"));
+    // Above 13 V a fall changes nothing.
+    vout(4.5f);
+    send("ON");
+    run(600);
+    vout(14.5f);
+    run(25);
+    vout(13.5f);
+    run(24);
+    CHECK(enabled);
+    run(1);
+    CHECK(!enabled);
+    // At 0.25 V over the setpoint and more, the duty comes down four times as
+    // fast: 2.5 counts per volt and ms below that, 10 above.
     send("SETV 5");
     vout(4.5f);
     send("ON");
@@ -243,7 +285,7 @@ int main()
     run(300);
     vout(6);
     run(20);
-    CHECK(duty > 150 && duty < 200);
+    CHECK(duty > 110 && duty < 140);
     vout(5);
     run(100);
     vout(0);
