@@ -1,8 +1,10 @@
 // The e-stop on D2: LOW holds the output off, and only HIGH and a new ON
 // bring it back. Also the over- and under-voltage cut-offs, the serial commands and the
 // watchdog.
+#include <vector> // before the macros of Arduino.h
 #include <Arduino.h>
 #include "check.h"
+#include "late_byte.h"
 
 // Timer1, as the sketch uses it.
 uint8_t TCCR1A, TCCR1B;
@@ -879,13 +881,115 @@ int main()
     run(50);
     CHECK(printed("OK: ON\r\n") && driving());
 
+    // An OFF counts whatever is before it in its line, a cut one or too much, and a zero
+    // byte does not hide it. With more text behind it, it does nothing.
+    const int fb = hostAnalog[A0];
+    vout(6);
+    send("SET 128"); // so that no fault cuts it off
+    struct { std::string off; bool off_; } ends[] = {
+        {"OFF", true}, {" off\t\r", true}, {std::string("OFF\0", 4), true}, {"OFF 1", false}, {"OFFF", false}, {"O FF", false}, {"OF", false}, {"OFFS", false}};
+    for (const std::string &cut : {std::string(), std::string("SETV 5"), std::string("ON"), std::string("O"), std::string("OF"), std::string("OFF "),
+                                   std::string("SET\0", 4), std::string(80, 'x'), std::string(110, '7')})
+        for (const auto &e : ends)
+        {
+            if (cut == "O" && e.off == "OF")
+                continue;
+            send("ON");
+            run(50);
+            CHECK(driving());
+            Serial.in = cut.substr(0, 50);
+            run(50);
+            Serial.in = cut.size() > 50 ? cut.substr(50, 40) : "";
+            run(50);
+            Serial.in += cut.size() > 90 ? cut.substr(90) : "";
+            run(50);
+            Serial.out.clear();
+            Serial.in += e.off + "\n";
+            run(50);
+            CHECK(printed("OK: OFF\r\n") == e.off_ && driving() == !e.off_ && enabled == !e.off_);
+            send("STATUS"); // the next line is a new one
+            CHECK(!printed("ERR"));
+        }
+    // Half a line that stops for 5 s is dropped: neither its rest nor a line end runs it.
+    // An OFF in it counts, also with its rest only.
+    struct { const char *half, *rest, *reply; bool on; int duty; } cuts[] = {
+        {"SET 140", "\n", "ERR: line cut", true, 128}, {"SET 1", "40\n", "ERR: line cut", true, 128}, {"SETV 1", "2\n", "ERR: line cut", true, 128},
+        {"SETV 1", "SET 140\n", "ERR: line cut", true, 140}, {"\1OFF", "\r\n", "OK: OFF\r\n", false, 128}, {"SETV 1OFF ", "SET 140\r", "OK: OFF\r\n", false, 140},
+        {"OF", "F\n", "ERR: line cut", false, 128}, {"", "SET 140\n", "OK: PWM=140", true, 140}};
+    const auto type = [](const char *s) {
+        Serial.in += s;
+        run(60); // a STATUS line may be on its way
+    };
+    for (const auto &c : cuts)
+        for (int gap : {4800, 5200})
+        {
+            if (gap == 4800 && !strncmp(c.half, "SETV 1", 6))
+                continue; // the other rows are about the drop
+            send("SET 128");
+            send("ON");
+            run(50);
+            type(c.half);
+            if (c.half[0] == '\1') // a line too long
+                type("7777777777777777777777777777777777777777"), type("7777777777777777777777777777777777777777 OFF");
+            run(4800 - 60);
+            CHECK(driving());
+            Serial.out.clear();
+            run(gap - 4800);
+            if (gap > 5000 && c.half[0])
+                CHECK(printed(c.reply) && driving() == !strstr(c.reply, "OFF")); // with nothing behind it
+            type(c.rest);
+            run(60);
+            const int now = !strcmp(c.half, "SET 1") || !strcmp(c.half, "SET 140") ? 140 : c.duty;
+            CHECK(driving() == c.on && openDuty == ((gap > 5000 ? c.duty : now) * PWM_TOP + 127) / 255 && !regulate);
+            if (gap > 5000)
+                CHECK(printed(c.reply) && printed("ERR") == (c.reply[0] == 'E'));
+            else
+                CHECK(!printed("ERR"));
+        }
+    // A byte that is there when the 5 s end, but waits behind a reply, is not late.
+    send("OFF");
+    type("SET 14");
+    run(4900 - 60);
+    Serial.room = 0;
+    run(50);
+    Serial.in = "1\n";
+    run(200);
+    Serial.room = SERIAL_TX_BUFFER_SIZE - 1;
+    run(60);
+    CHECK(openDuty == (141 * PWM_TOP + 127) / 255);
+    send("SET 128");
+    lateByte::test(run, [] { return enabled; }, "O", "N\n", "ON\n", "SETV 1OFF");
+    lateByte::cuts(run, [] { return std::vector<float>{(float)enabled, (float)regulate, v_target, (float)openDuty, R_TOP_OHM}; },
+                   {"ON", "SET 200", "SETV 12", " SETV 1.5 ", "SETTOP 22000"});
+    // A zero byte alone is cut too, and what is left of an old line does not make the next
+    // one old.
+    for (const std::string &half : {std::string(1, '\0'), std::string("SET 1")})
+    {
+        send("SET 128");
+        Serial.in = half;
+        run(60);
+        hostLevel[ESTOP] = LOW;
+        run(5);
+        hostLevel[ESTOP] = HIGH;
+        Serial.out.clear();
+        run(5200);
+        type("SET 140\n");
+        CHECK(printed("ERR: line cut") && printed("OK: PWM=140"));
+    }
+    send("OFF");
+    send("SETV 5");
+    hostAnalog[A0] = fb;
+    send("ON");
+    run(50);
+
     // Of the lines begun before a stop was released an OFF still counts. It
     // clears nothing, and no other one does anything, a SET to 0 included.
     struct { const char *before, *after, *reply; bool off; } offs[] = {
         {"OF", "F\n", "OK: OFF\r\n", true}, {" off ", "\n", "OK: OFF\r\n", true}, {"", "OFF\r\n", "OK: OFF\r\n", true},
         {"OFF", " ON\n", "ERR: STALE", false}, {"O", "N\n", "ERR: STALE", false}, {"SET ", "0\n", "ERR: STALE", false},
         {"SETV 0", "\n", "ERR: STALE", false}, {"STAT", "US\n", "ERR: STALE", false}, {"  ", "\n", "ERR: STALE", false},
-        {"OFF                                        ", "                                        \n", "ERR: STALE", false}};
+        {"OFF                                        ", "                                        \n", "OK: OFF\r\n", true},
+        {"O", "NOFF\n", "OK: OFF\r\n", true}};
     for (const auto &l : offs)
     {
         send("OFF");
@@ -909,6 +1013,8 @@ int main()
             run(1);
         CHECK(printed(l.reply) && driving() == !l.off && enabled == !l.off);
         CHECK(tripped && v_target == 5.0f && regulate);
+        send("STATUS"); // the next line is a new one
+        CHECK(!printed("ERR"));
     }
     send("OFF"); // nor does a new one
     CHECK(tripped);

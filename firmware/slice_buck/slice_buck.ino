@@ -345,10 +345,29 @@ void formatStatusPart() {
 
 const char HELP[] = "CMDS: ON | OFF | SET <0-255> | SETV <0-12 V> | SETTOP <ohm> | STATUS";
 
-// Of the stale lines only an OFF counts.
+uint8_t offSeen = 0;  // letters of an OFF at the end of what was read
+
+// Follows every byte of the lines. At the end of one that ends in OFF it turns the
+// output off, whatever is before it, and returns true: refused behind a cut line, it
+// would leave the output on.
+bool takeOff(char c) {
+  if (c == '\0' || (offSeen == 3 && (c == ' ' || c == '\t'))) return false;
+  c = toupper(c);
+  if (offSeen == 3 && (c == '\n' || c == '\r')) {
+    offSeen = 0;
+    enabled = false;
+    integ = 0.0f;
+    applyDuty(0);
+    Serial.println(F("OK: OFF"));
+    return true;
+  }
+  offSeen = c == 'O' ? 1 : c == 'F' && (offSeen == 1 || offSeen == 2) ? offSeen + 1 : 0;
+  return false;
+}
+
 void handleLine(String s, bool stale) {
   s.trim();
-  if (stale && !s.equalsIgnoreCase("OFF")) {
+  if (stale) {
     Serial.println(F("ERR: STALE, send it again"));
     return;
   }
@@ -365,13 +384,6 @@ void handleLine(String s, bool stale) {
     ovFrom = readVout();  // perhaps a charged output
     if (regulate) { v_ramp = ovFrom; integ = duty; }
     Serial.println(F("OK: ON"));
-    return;
-  }
-  if (s.equalsIgnoreCase("OFF")) {
-    enabled = false;
-    integ = 0.0f;
-    applyDuty(0);
-    Serial.println(F("OK: OFF"));
     return;
   }
   if (s.startsWith("SETV ")) {
@@ -414,6 +426,7 @@ void handleLine(String s, bool stale) {
 //---------------- Serial input ----------------
 const uint8_t LINE_MAX_CHARS = 80;
 const unsigned long RX_IDLE_MS = 100;
+const unsigned long RX_LINE_MS = 5000;  // a line that stops for longer is dropped
 bool rxOverrun = false;    // dropping input until the line is idle
 unsigned long t_lastRx = 0;
 
@@ -444,14 +457,39 @@ void pollOverrun() {
   }
 }
 
+// Half a line would wait for ever: its rest, or just a line end, would run it hours
+// later. So it is dropped once it has waited for RX_LINE_MS, also if nothing more comes.
+// Only an OFF at its end counts, and half an OFF with its rest. n is how many bytes wait:
+// asked again, a byte that came in between would be read without this check.
+bool dropCut(int n) {
+  static unsigned long lastByte = 0;
+  const bool cut = !n && (rxLine.length() || rxTooLong) && millis() - lastByte >= RX_LINE_MS;
+  if (n || cut) lastByte = millis();
+  if (!cut) return false;
+  rxLine = "";
+  rxTooLong = false;
+  rxStale = false;
+  if (offSeen == 3) takeOff('\n');
+  else Serial.println(F("ERR: line cut, send it again"));
+  return true;
+}
+
 // At most one line per loop pass, so a flood of commands cannot hold off the
 // e-stop or the control step.
 void pollSerial() {
-  while (Serial.available()) {
+  int n = Serial.available();
+  if (dropCut(n)) return;
+  while (n--) {
     char c = (char)Serial.read();
     if (rxOld) {
       rxOld--;
       rxStale = true;
+    }
+    if (takeOff(c)) {
+      rxLine = "";
+      rxTooLong = false;
+      rxStale = false;
+      return;
     }
     if (c != '\n' && c != '\r') {
       // a zero byte would end the line early
