@@ -1,5 +1,6 @@
 // The e-stop on D2: LOW holds the output off, and only HIGH and a new ON
-// bring it back. Also the over-voltage cut-off and the serial commands.
+// bring it back. Also the over-voltage cut-off, the serial commands and the
+// watchdog.
 #include <Arduino.h>
 #include "check.h"
 
@@ -46,13 +47,13 @@ static bool refused(const char *line)
     send(line);
     return printed("ERR: ") && !printed("OK: ");
 }
-// The e-stop pressed for control reads 3 to 29, a stop shorter than a flood of
-// commands.
+// The e-stop pressed for A0 reads 2 and 3, a stop shorter than four pairs of
+// commands take to read, if one pass reads them all.
 static int reads;
 static void dipEstop(uint8_t)
 {
     reads++;
-    hostLevel[ESTOP] = reads >= 3 && reads < 30 ? LOW : HIGH;
+    hostLevel[ESTOP] = reads >= 2 && reads < 4 ? LOW : HIGH;
 }
 static void boot(int level)
 {
@@ -62,10 +63,35 @@ static void boot(int level)
     hostMsStep = 0;
 }
 
+static int disables, enables;
+static unsigned long enabledAt;
+static void onDisable()
+{
+    disables++;
+    CHECK(hostMode[PWM] == -1); // before anything else in setup()
+}
+static void onEnable()
+{
+    enables++;
+    enabledAt = hostMs;
+}
+
 int main()
 {
+    // The watchdog, still on after its own reset, goes off first and comes on
+    // after the boot second. The start line says what a reset lost.
+    hostWdtOn = true;
+    hostOnWdtDisable = onDisable;
+    hostOnWdtEnable = onEnable;
     // Held at power-up.
     boot(LOW);
+    CHECK(disables == 1 && enables == 1);
+    CHECK(enabledAt >= 1000);
+    CHECK(hostWdtOn && hostWdtTimeout == WDTO_250MS);
+    CHECK(hostWdtResets == 0);
+    run(10);
+    CHECK(hostWdtResets == 10);
+    CHECK(printed("\r\nBuck ready. Output off, SET 0, SETTOP 20000. CMDS: "));
     CHECK(hostMode[ESTOP] == INPUT);
     CHECK(!driving());
     send("SET 128");
@@ -209,17 +235,69 @@ int main()
     send("ON");
     run(5);
     CHECK(driving());
-    for (int i = 0; i < 100; i++)
+    for (int i = 0; i < 4; i++)
         Serial.in += "SETV 5\nSET 128\n";
     hostOnAnalogRead = dipEstop;
-    run(100);
+    run(20);
     hostOnAnalogRead = nullptr;
-    CHECK(reads >= 30 && hostLevel[ESTOP] == HIGH);
+    CHECK(reads >= 4 && hostLevel[ESTOP] == HIGH);
     CHECK(!driving());
     CHECK(printed("ERR: ESTOP"));
     Serial.in.clear();
     run(100);
     CHECK(!driving());
+
+    // A line over 80 characters is refused, not cut.
+    send("SET 0");
+    Serial.out.clear();
+    for (const std::string part : {"SET " + std::string(40, '0'), std::string(34, '0'), std::string("255\n")})
+    {
+        Serial.in += part;
+        run(1);
+    }
+    CHECK(Serial.out == "ERR: line too long\r\n");
+    send("SET 0001");
+    CHECK(printed("OK: PWM=1"));
+
+    // 62 bytes waiting are safe. 63 fill the buffer, so bytes may be lost: the
+    // output goes off and nothing in hand or waiting is used.
+    send("SETV 5");
+    send("ON");
+    run(50);
+    CHECK(driving());
+    Serial.in = std::string(62, ' ');
+    run(1);
+    CHECK(driving());
+    Serial.in = "\nSETV 1"; // half a line in hand
+    run(2);
+    Serial.out.clear();
+    Serial.in = "SETV 12\nON\n" + std::string(52, '\n');
+    Serial.room = 0; // and it is seen while commands wait for a reply to go out
+    run(1);
+    Serial.room = SERIAL_TX_BUFFER_SIZE - 1;
+    CHECK(!driving());
+    CHECK(printed("ERR: OVERRUN vout:"));
+    CHECK(Serial.in.empty());
+    run(1);
+    CHECK(ledAmber());
+    // Nothing is taken until the line has been idle for 100 ms.
+    Serial.out.clear();
+    for (int i = 0; i < 5; i++)
+    {
+        Serial.in = "SETV 12\nON\n";
+        run(99);
+    }
+    CHECK(!driving());
+    CHECK(v_target == 5.0f);
+    CHECK(!printed("OK") && !printed("ERR"));
+    run(2);
+    send("2"); // the rest of the half line
+    CHECK(printed("CMDS: ") && v_target == 5.0f);
+    CHECK(!driving());
+    send("ON");
+    run(50);
+    CHECK(driving() && regulate);
+    CHECK(ledGreen());
 
     // STATUS carries the state, and its longest line fits the buffer.
     hostLevel[ESTOP] = LOW;

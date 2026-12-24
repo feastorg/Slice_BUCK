@@ -102,6 +102,7 @@ public:
 };
 
 #define SERIAL_TX_BUFFER_SIZE 64
+#define SERIAL_RX_BUFFER_SIZE 64 // holds 63 bytes; `in` is not limited
 // Bytes a test puts in `in` are what the firmware reads; `out` is what it
 // printed. The transmit buffer is always empty unless a test says otherwise.
 class HardwareSerial : public Print
