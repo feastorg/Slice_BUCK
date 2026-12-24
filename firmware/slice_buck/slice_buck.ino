@@ -48,8 +48,9 @@ bool enabled = false;
 const float VOUT_MAX     = 12.0f;   // highest SETV accepted
 const float OV_MARGIN    = 1.0f;    // cut off if Vout > setpoint + this
 const float OV_ABS       = 13.0f;   // or above this in any mode
+const float OV_FALLING   = 0.2f;    // with duty 0, Vout falling this far is no fault
 const uint8_t OV_COUNT   = 50;      // consecutive 1 ms samples
-// Cut off if Vout reads under this part of the setpoint at 100 % duty: A0
+// Cut off if Vout reads under this part of the setpoint at full duty: A0
 // has lost Vout (R7 open, R8 shorted), or there is no 12 V. A 9.8 V bus at
 // 3 A still gives 9.5 V, 79 % of the highest setpoint.
 const float UV_PART      = 0.5f;
@@ -62,11 +63,23 @@ const uint8_t DEAD_COUNT = 10;      // consecutive 1 ms samples
 const float SLEW_V_PER_S = 5.0f;    // setpoint ramp
 const float KP           = 4.0f;    // counts per volt
 const float KI           = 2.5f;    // counts per volt per 1 ms sample
+// The duty that SETV may reach, in counts: what 3 A takes from a 9.8 V bus,
+// (Vout + 1.3 V) / 9.8 V, where 1.3 V covers D2, Q1 and L2 with some to spare.
+// At 100 % a bus that comes back from a dip rings the output to over twice 5 V
+// before the 1 ms loop can react.
+const float CEIL_PER_V   = 52.0f;
+const float CEIL_BASE    = 68.0f;
+// Vout this far above the setpoint: the integrator unwinds faster, or a load
+// that is switched off leaves Vout too high for 20 ms.
+const float HIGH_MARGIN  = 0.25f;
+const float KI_DOWN      = 3.0f;    // times KI
+uint16_t dutyMax = PWM_TOP;         // this ceiling, as last applied
 bool  regulate  = false;
 float v_target  = 0.0f;   // requested
 float v_ramp    = 0.0f;   // slewed setpoint the loop follows
 float integ     = 0.0f;   // integrator, counts
 uint8_t ovHits  = 0;
+float   ovFrom  = 0.0f;   // Vout when the stage last switched
 uint16_t uvHits = 0;
 uint8_t deadHits = 0;
 bool  tripped = false;    // a cut-off or lost input, until ON
@@ -165,10 +178,25 @@ void shutdownOutput(const __FlashStringHelper *why, float v) {
   Serial.print(F(" vout:"));
   Serial.print(v, 2);
   Serial.println(F("V, output off"));
+  markStale();
+}
+
+// Bytes that came before the output was cut off, or before a stop was released.
+// Only a line begun after that may run: half an ON left waiting would otherwise
+// turn the output on again with the next line end.
+String rxLine;             // the line in hand
+bool rxTooLong = false;
+uint8_t rxOld = 0;         // how many of the unread bytes are from before
+bool rxStale = false;      // the line in hand has one
+
+void markStale() {
+  rxOld = Serial.available();
+  rxStale = rxLine.length() > 0 || rxTooLong;
 }
 
 void onEstop(bsc::EStop::Event e) {
   if (e == bsc::EStop::Pressed) shutdownOutput(F("ESTOP"), readVout());
+  else if (e == bsc::EStop::Released) markStale();
 }
 
 // 1 ms control step: over-voltage check always; under-voltage check and PI
@@ -177,10 +205,12 @@ void controlStep() {
   float v = readVout();
 
   if (enabled) {
-    // above the slewed setpoint while still switching: the loop is not
-    // holding Vout (a falling setpoint with duty 0 is only the output
-    // capacitor discharging, not a fault)
-    bool ov = (v > OV_ABS) || (regulate && duty > 0 && v > v_ramp + OV_MARGIN);
+    // Over the slewed setpoint for that long, counted from when the stage was
+    // still switching. Once the loop has the duty at 0, a falling Vout is only
+    // the output capacitor discharging, not a fault; one that stays up is.
+    if (duty > 0) ovFrom = v;
+    bool ov = (v > OV_ABS) || (regulate && v > v_ramp + OV_MARGIN &&
+                               (duty > 0 || (ovHits && v > ovFrom - OV_FALLING)));
     ovHits = ov ? (ovHits < 255 ? ovHits + 1 : 255) : 0;
     if (ovHits >= OV_COUNT) {
       ovHits = 0;
@@ -188,7 +218,7 @@ void controlStep() {
       shutdownOutput(F("OV"), v);
       return;
     }
-    bool uv = regulate && duty == PWM_TOP && v < v_ramp * UV_PART;
+    bool uv = regulate && duty >= dutyMax && v < v_ramp * UV_PART;
     uvHits = uv ? uvHits + 1 : 0;
     bool dead = regulate && duty >= DEAD_DUTY && v < DEAD_V;
     deadHits = dead ? deadHits + 1 : 0;
@@ -207,11 +237,13 @@ void controlStep() {
   if (v_ramp < v_target) v_ramp = min(v_ramp + step, v_target);
   else if (v_ramp > v_target) v_ramp = max(v_ramp - step, v_target);
 
+  float top = v_ramp * CEIL_PER_V + CEIL_BASE;
+  dutyMax = top < PWM_FULL_MIN ? (uint16_t)top : PWM_TOP;
   float e = v_ramp - v;
-  integ += KI * e;
-  integ = constrain(integ, 0.0f, (float)PWM_TOP);  // anti-windup
+  integ += KI * e * (e < -HIGH_MARGIN ? KI_DOWN : 1.0f);
+  integ = constrain(integ, 0.0f, (float)dutyMax);  // anti-windup
   float u = integ + KP * e;
-  applyDuty((int)constrain(u, 0.0f, (float)PWM_TOP));
+  applyDuty((int)constrain(u, 0.0f, (float)dutyMax));
 }
 
 // Format the next part of the STATUS line, at most one float field;
@@ -330,8 +362,6 @@ void handleLine(String s) {
 //---------------- Serial input ----------------
 const uint8_t LINE_MAX_CHARS = 80;
 const unsigned long RX_IDLE_MS = 100;
-String rxLine;             // the line in hand
-bool rxTooLong = false;
 bool rxOverrun = false;    // dropping input until the line is idle
 unsigned long t_lastRx = 0;
 
@@ -349,6 +379,8 @@ void pollOverrun() {
     rxTooLong = false;
     tripped = true;
     shutdownOutput(F("OVERRUN"), readVout());
+    rxOld = 0;
+    rxStale = false;
     t_lastRx = millis();
   }
   while (Serial.available()) {
@@ -363,16 +395,25 @@ void pollOverrun() {
 void pollSerial() {
   while (Serial.available()) {
     char c = (char)Serial.read();
-    if (c != '\n' && c != '\r') {
-      if (rxLine.length() < LINE_MAX_CHARS) rxLine += c;
-      else rxTooLong = true;
-    } else if (rxLine.length()) {
-      if (rxTooLong) Serial.println(F("ERR: line too long"));
-      else handleLine(rxLine);
-      rxLine = "";
-      rxTooLong = false;
-      return;
+    if (rxOld) {
+      rxOld--;
+      rxStale = true;
     }
+    if (c != '\n' && c != '\r') {
+      // a zero byte would end the line early
+      if (c != '\0' && rxLine.length() < LINE_MAX_CHARS) rxLine += c;
+      else rxTooLong = true;
+      continue;
+    }
+    const bool empty = !rxLine.length() && !rxTooLong, stale = rxStale;
+    rxStale = false;
+    if (empty) continue;
+    if (stale) Serial.println(F("ERR: STALE, send it again"));
+    else if (rxTooLong) Serial.println(F("ERR: line too long"));
+    else handleLine(rxLine);
+    rxLine = "";
+    rxTooLong = false;
+    return;
   }
 }
 

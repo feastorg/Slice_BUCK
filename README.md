@@ -99,6 +99,10 @@ line has been idle for 100 ms. It does that because the lost bytes may have been
 an `OFF`, and what is left can join up into a setpoint that was never sent. The
 status LED is amber until `ON`, and the mode and setpoint stay.
 
+A line begun before a stop was released, or before a cut-off, does not run after it.
+It answers `ERR: STALE, send it again`. Half an `ON` left waiting cannot turn the
+output on.
+
 So do not paste a long list of commands: replies are longer than most commands, so
 the sketch falls behind and the paste cuts the output off. Twenty short lines at
 once did that in simulation. Even ten can, when they arrive around the
@@ -116,29 +120,57 @@ answers `ERR` and changes nothing.
 | `SETTOP <ohm>` | Calibrate the divider's top resistor, 17000-23000 (default 20000). The range covers 1 % resistors and a 5 V rail from 4.6 to 5.4 V, and keeps the 13 V cut-off inside A0's range. |
 | `STATUS` | Print the state; also printed once a second. |
 
-Over-voltage cut-off: if Vout stays above 13 V, or more than 1 V above the SETV
-setpoint while the stage is still switching, for 50 ms, the output turns off and
-the sketch prints `ERR: OV`. The status LED is amber until `ON` restarts it. The
-mode and setpoint stay, so after a trip under SETV, `ON` regulates again.
+Over-voltage cut-off: the output turns off and the sketch prints `ERR: OV` if Vout
+stays above 13 V for 50 ms, or more than 1 V above the SETV setpoint for 50 ms from
+when the stage was still switching. An output that only discharges, after a load has
+been switched off or the setpoint lowered, does not trip it. The status LED is amber
+until `ON` restarts it. The mode and setpoint stay, so after a trip under SETV, `ON`
+regulates again.
 
 Under-voltage cut-off, under SETV: the output turns off the same way, with
 `ERR: UV`, when Vout reads
 
 - 0 V for 10 ms while the duty is 9 % or more, or
-- under half the setpoint for 0.5 s at 100 % duty.
+- under half the setpoint for 0.5 s at the highest duty that setpoint may have.
 
 The causes are an A0 that has lost Vout (R7 open, R8 shorted), or no 12 V, also for
-as little as 15 ms. In simulation at SETV 5 a load on a lost A0 sees up to 5.8 V when
-that happens before `ON`, and up to 9.1 V, over 5.5 V for 11 ms, when it happens while
-running (55 ms with nothing connected, as C9 empties slowly). Find the fault, and take
-the load off J2, before you send `ON` again. A bus of 9.8 V with 3 A drawn does not
-trip it at any setpoint.
+as little as 12 ms. In simulation, with a lost A0:
+
+| A0 lost | Load | What the load sees |
+| --- | --- | --- |
+| before `ON`, SETV 5 | none | up to 5.8 V |
+| before `ON`, SETV 1 | none | up to 5.8 V, over 1.1 V for 0.22 s |
+| while holding 5 V | none | up to 8.8 V, over 5.5 V for 55 ms |
+| while holding 5 V | 5 Ω | up to 7.7 V, over 5.5 V for 11 ms |
+
+A low setpoint is no protection: the excess is the same, and longer. Find the fault,
+and take the load off J2, before you send `ON` again. A bus of 9.8 V with 3 A drawn
+does not trip the cut-off at any setpoint.
 
 **It does not catch an A0 that is stuck at another value.** Stuck between half the
-setpoint and the setpoint, it lets the output go to 12 V and stay there, with no
-error. Below half, the load sees 12 V until the 0.5 s are over. It is not a protection
-against a short or an overload either. `SET` does not regulate, so it has only the
-13 V limit. A load that 12 V would destroy needs its own over-voltage protection.
+setpoint and the setpoint, it lets the output go to the highest duty with no error:
+at SETV 5 that is 7.6 V into 5 Ω, and near 12 V with nothing connected. Below half,
+the load sees that until the 0.5 s are over. It is not a protection against a short or
+an overload either. `SET` does not regulate, so it has only the 13 V limit. A load that
+12 V would destroy needs its own over-voltage protection.
+
+### What a load step or a bus dip does
+
+SETV corrects the output once a millisecond, so fast changes get through. In
+simulation at SETV 5:
+
+- **3 A switched on:** Vout falls to 0.2 V and is back at 95 % after 54 ms.
+- **3 A switched off, 50 Ω left:** a peak of 9.2 V, over 5.5 V for 6 ms. With nothing
+  left it is 10 V, for 63 ms, as only R9 discharges C9. The peak is the energy in L2
+  and the ringing of the output filter: no firmware stops it.
+- **The bus falls to 4 V and comes back within 1 ms:** a peak of 7.5 V with 3 A drawn,
+  10.6 V with nothing connected.
+
+For a load that cannot take this, add capacitance at the load, or a clamp.
+
+To limit it, SETV caps the duty at what the setpoint needs from a 9.8 V bus with 3 A
+drawn. On a lower bus a heavy load can therefore get less than its setpoint. From
+SETV 8.3 up there is no cap.
 
 The switch stage has a SPICE check in `hardware/sim/`: run
 `python3 hardware/sim/check.py` from the repo root with `kicad-cli` and
