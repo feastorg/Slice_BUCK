@@ -4,7 +4,7 @@
 // through a 20.0k / 10.0k divider (A0 = Vout / 3).
 // D9 high = Q1 on. D9 low or floating = Q1 off.
 // Serial control; SETV regulates Vout on A0 (PI loop, slew limit,
-// over-voltage cut-off). Timer0 (millis) is untouched.
+// over- and under-voltage cut-off). Timer0 (millis) is untouched.
 // The bus e-stop on D2 (LOW = stop) turns the output off; it takes
 // the line HIGH again and a new ON to restart.
 // A hardware watchdog resets the Nano if the loop hangs: D9 floats, so
@@ -49,6 +49,16 @@ const float VOUT_MAX     = 12.0f;   // highest SETV accepted
 const float OV_MARGIN    = 1.0f;    // cut off if Vout > setpoint + this
 const float OV_ABS       = 13.0f;   // or above this in any mode
 const uint8_t OV_COUNT   = 50;      // consecutive 1 ms samples
+// Cut off if Vout reads under this part of the setpoint at 100 % duty: A0
+// has lost Vout (R7 open, R8 shorted), or there is no 12 V. A 9.8 V bus at
+// 3 A still gives 9.5 V, 79 % of the highest setpoint.
+const float UV_PART      = 0.5f;
+const uint16_t UV_COUNT  = 500;     // consecutive 1 ms samples
+// Cut off sooner if A0 reads 0 at more duty than any start needs. In
+// simulation only a 5 mOhm short still read 0 at 48 counts, for 1 ms.
+const float DEAD_V       = 0.036f;  // up to 2 ADC counts, for A0's leakage in R8
+const uint16_t DEAD_DUTY = 48;      // counts, 9.4 %
+const uint8_t DEAD_COUNT = 10;      // consecutive 1 ms samples
 const float SLEW_V_PER_S = 5.0f;    // setpoint ramp
 const float KP           = 4.0f;    // counts per volt
 const float KI           = 2.5f;    // counts per volt per 1 ms sample
@@ -57,7 +67,9 @@ float v_target  = 0.0f;   // requested
 float v_ramp    = 0.0f;   // slewed setpoint the loop follows
 float integ     = 0.0f;   // integrator, counts
 uint8_t ovHits  = 0;
-bool  tripped = false;    // over-voltage or lost input, until ON
+uint16_t uvHits = 0;
+uint8_t deadHits = 0;
+bool  tripped = false;    // a cut-off or lost input, until ON
 
 // Timing
 const unsigned long CTRL_MS  = 1;
@@ -159,7 +171,8 @@ void onEstop(bsc::EStop::Event e) {
   if (e == bsc::EStop::Pressed) shutdownOutput(F("ESTOP"), readVout());
 }
 
-// 1 ms control step: over-voltage check always, PI loop under SETV
+// 1 ms control step: over-voltage check always; under-voltage check and PI
+// loop under SETV
 void controlStep() {
   float v = readVout();
 
@@ -173,6 +186,17 @@ void controlStep() {
       ovHits = 0;
       tripped = true;
       shutdownOutput(F("OV"), v);
+      return;
+    }
+    bool uv = regulate && duty == PWM_TOP && v < v_ramp * UV_PART;
+    uvHits = uv ? uvHits + 1 : 0;
+    bool dead = regulate && duty >= DEAD_DUTY && v < DEAD_V;
+    deadHits = dead ? deadHits + 1 : 0;
+    if (uvHits >= UV_COUNT || deadHits >= DEAD_COUNT) {
+      uvHits = 0;
+      deadHits = 0;
+      tripped = true;
+      shutdownOutput(F("UV"), v);
       return;
     }
   }
@@ -251,6 +275,8 @@ void handleLine(String s) {
     if (estop.asserted()) { Serial.println(F("ERR: ESTOP")); return; }
     enabled = true;
     ovHits = 0;
+    uvHits = 0;
+    deadHits = 0;
     tripped = false;
     if (regulate) { v_ramp = readVout(); integ = duty; }
     else applyDuty(openDuty);
