@@ -331,6 +331,57 @@ int main()
     send("OFF");
     vout(4.5f);
     send("SETV 5");
+    // An over-voltage that creeps past the limit while the stage still switches:
+    // up 0.05 V a sample to 1.5 V over, with the loop wound up.
+    vout(4);
+    send("ON");
+    run(1200);
+    CHECK(duty == 328);
+    for (float v = 5; v < 6.5f; v += 0.05f)
+    {
+        vout(v);
+        run(1);
+    }
+    run(60);
+    CHECK(!enabled);
+    // A fault that is there at ON, as after a power-up with Q1 shorted: 12 V on J2
+    // that does not fall. It is reported after 5 s, not before.
+    vout(12);
+    send("SETV 5");
+    send("ON");
+    run(1400); // the setpoint has ramped down
+    Serial.out.clear();
+    run(3500);
+    CHECK(enabled && !printed("ERR"));
+    run(700);
+    CHECK(!enabled && printed("ERR: OV"));
+    // Noise and a bus that moves by 0.1 V do not put it off.
+    send("ON");
+    for (int i = 0; i < 6600; i++)
+    {
+        vout(12 - (i / 700 % 2 ? 0.1f : 0) - (i % 2 ? 0.03f : 0));
+        run(1);
+    }
+    CHECK(!enabled);
+    // 50 mF that R9 discharges falls by 0.1 V often enough, down to where the
+    // loop takes over.
+    vout(2.6f);
+    send("SETV 0.5");
+    Serial.out.clear();
+    send("ON");
+    float charged = 2.6f;
+    for (int i = 0; i < 60000 && charged > 0.5f; i++)
+    {
+        charged -= charged / 48400;
+        vout(charged + (i % 2 ? 0.03f : 0));
+        run(1);
+        if (charged < 1.5f)
+            break;
+    }
+    CHECK(enabled && !printed("ERR"));
+    send("OFF");
+    vout(4.5f);
+    send("SETV 5");
     // Above 13 V a fall changes nothing.
     vout(4.5f);
     send("ON");
