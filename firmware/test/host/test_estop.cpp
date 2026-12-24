@@ -687,6 +687,40 @@ int main()
     run(50);
     CHECK(printed("OK: ON\r\n") && driving());
 
+    // Of the lines begun before a stop was released an OFF still counts. It
+    // clears nothing, and no other one does anything, a SET to 0 included.
+    struct { const char *before, *after, *reply; bool off; } offs[] = {
+        {"OF", "F\n", "OK: OFF\r\n", true}, {" off ", "\n", "OK: OFF\r\n", true}, {"", "OFF\r\n", "OK: OFF\r\n", true},
+        {"OFF", " ON\n", "ERR: STALE", false}, {"O", "N\n", "ERR: STALE", false}, {"SET ", "0\n", "ERR: STALE", false},
+        {"SETV 0", "\n", "ERR: STALE", false}, {"STAT", "US\n", "ERR: STALE", false}, {"  ", "\n", "ERR: STALE", false},
+        {"OFF                                        ", "                                        \n", "ERR: STALE", false}};
+    for (const auto &l : offs)
+    {
+        send("OFF");
+        run(30);
+        Serial.in = l.before;
+        run(5);
+        hostLevel[ESTOP] = LOW;
+        run(50);
+        hostLevel[ESTOP] = HIGH;
+        run(20);
+        if (!*l.before)
+            Serial.in = "O", Serial.room = 0; // unread when the release is seen
+        run(30);
+        Serial.room = SERIAL_TX_BUFFER_SIZE - 1;
+        enabled = tripped = true; // as if something newer ran, to see what the line does
+        run(5);
+        CHECK(driving());
+        Serial.out.clear();
+        Serial.in += *l.before ? l.after : "FF\r\n";
+        for (int i = 0; i < 50 && !Serial.in.empty(); i++)
+            run(1);
+        CHECK(printed(l.reply) && driving() == !l.off && enabled == !l.off);
+        CHECK(tripped && v_target == 5.0f && regulate);
+    }
+    send("OFF"); // nor does a new one
+    CHECK(tripped);
+
     // STATUS carries the state, and its longest line fits the buffer.
     hostLevel[ESTOP] = LOW;
     run(5);

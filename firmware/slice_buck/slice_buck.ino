@@ -324,8 +324,13 @@ void formatStatusPart() {
 
 const char HELP[] = "CMDS: ON | OFF | SET <0-255> | SETV <0-12 V> | SETTOP <ohm> | STATUS";
 
-void handleLine(String s) {
+// Of the stale lines only an OFF counts.
+void handleLine(String s, bool stale) {
   s.trim();
+  if (stale && !s.equalsIgnoreCase("OFF")) {
+    Serial.println(F("ERR: STALE, send it again"));
+    return;
+  }
   if (s.length() == 0) return;
 
   if (s.equalsIgnoreCase("ON")) {
@@ -435,9 +440,8 @@ void pollSerial() {
     const bool empty = !rxLine.length() && !rxTooLong, stale = rxStale;
     rxStale = false;
     if (empty) continue;
-    if (stale) Serial.println(F("ERR: STALE, send it again"));
-    else if (rxTooLong) Serial.println(F("ERR: line too long"));
-    else handleLine(rxLine);
+    if (rxTooLong) Serial.println(stale ? F("ERR: STALE, send it again") : F("ERR: line too long"));
+    else handleLine(rxLine, stale);
     rxLine = "";
     rxTooLong = false;
     return;
