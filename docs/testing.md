@@ -20,9 +20,11 @@ switch stage: output against duty, gate voltage, the peak when a 3 A load is swi
 1. Check that the "+" of C5 and C9 is at the "+" mark.
 2. Leave J2 open. Feed 12 V to J1 with the current limited to 0.5 A.
 3. Measure 5 V at the Nano, and 0 V at J2.
-4. Close JP1 (BENCH), or drive the e-stop high.
-5. Send `SETV 5` and `ON`. J2 goes to 5 V in about 1 s. Compare it with `est_vout` in `STATUS`.
-6. Open the e-stop. J2 falls slowly, as only R9 discharges C9.
-7. Take JP1 open again before the Slice goes into a Loaf.
+4. With this Slice alone on the Loaf and nothing on its outputs: USB in, then switch the 12 V on, with
+   an oscilloscope on +5V. The peak stays under 5.5 V. This once: normally switch the Loaf on first.
+5. Close JP1 (BENCH), or drive the e-stop high.
+6. Send `SETV 5` and `ON`. J2 goes to 5 V in about 1 s. Compare it with `est_vout` in `STATUS`.
+7. Open the e-stop. J2 falls slowly, as only R9 discharges C9.
+8. Take JP1 open again before the Slice goes into a Loaf.
 
 Not measured yet: the peak when a load is switched off, the temperature of Q1, D2 and L2 at 3 A.

@@ -89,8 +89,14 @@ into a loaf.
 Firmware: `firmware/slice_buck/slice_buck.ino`, a serial sketch. It does
 not answer on the slot I2C bus yet, so a Loaf's controller cannot reach it: commands
 come over the Nano's USB only. There is no link timeout. If the computer or its cable
-fails, the output stays as it was until the e-stop. Build it with `pio run` in `firmware/`;
+fails, the output stays as it was until the e-stop, unless the bus dips (see
+[below](#what-a-load-step-or-a-bus-dip-does)). Build it with `pio run` in `firmware/`;
 `make -C test/host` there runs its host tests, after `pio pkg install`.
+
+The 5 V buck starts at about 7.6 V on the bus (8.1 V at most) and stops at about 6.7 V (7.4 V at
+most), so it stays off while only USB feeds the Slice. USB still puts about 4 V on the bus of an
+unpowered Loaf: do not plug USB into a Slice there. Unplug it before you switch the Loaf off: other
+Slices may lack this protection.
 
 E-stop: the sketch reads D2 on every loop pass, with no internal pull-up.
 While D2 is LOW the output is off, `ON` answers `ERR: ESTOP`, and the status
@@ -193,6 +199,13 @@ simulation at SETV 5:
 C9 is 470 µF for the first of these: with 100 µF the peaks are 9.1 V and 9.9 V. After `OFF` or an
 e-stop with nothing connected, C9 takes about 1 s to fall from 12 V to 1 V.
 
+**All of this is with USB in the Nano,** as it is when you send commands. USB keeps the Nano running
+through a dip, and the peaks above and below stay as they are. **With the USB cable out, a dip ends the
+run:** the buck for +5V stops at about 6.7 V on the bus (7.4 V at most), and the Nano resets about 2 to
+5 ms later (calculated, for a reset at 2.7 V). D9 then floats, R3 holds Q3 off, and Q1 goes off with
+it. The output stays off when the bus comes back, until you send the setpoint and `ON` again. A dip
+that ends before the reset can still ring J2.
+
 **Switch the 12 V on before `ON`.** Without the bus `ERR: UV` cuts off within 0.1 s, and
 the output stays off until `ON`, also when the bus comes back.
 
@@ -227,8 +240,13 @@ SETV 8.3 up there is no cap.
 - With nothing connected, SETV 5 stays on at 3.9 V **with no error**, and SETV 8 may.
 
 So a lower output than asked for can go unreported: read `est_vout` in STATUS. This holds
-while USB keeps the Nano at 5 V. Without USB its 5 V falls with the bus, the ADC then
-reads Vout too high, and I have not simulated that.
+while USB feeds the Nano. Its 5 V is then about 4.6 V, so `est_vout` reads about 9 % too high.
+The cut-offs above at SETV 3.3, 5 and 8 are then on the edge and may not come: the list is for a Nano
+at 5.0 V. At 4.6 V, 5 and 8 cut off after about 1 s and 3.3 did not, and at 4.5 V none did (simulated).
+So do not wait for `ERR: UV`: if `est_vout` stays well under the setpoint for more than a second,
+send `OFF` and check the 12 V before the next `ON`.
+With the cable out the Nano resets instead and the output goes off, as above. I calculated that
+and did not simulate it.
 
 ### The duty ramp
 
