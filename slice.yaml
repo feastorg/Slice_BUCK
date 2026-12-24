@@ -20,6 +20,7 @@ hardware:
   heights:
     C5: 13.0
     C9: 12.5
+    J2: 8.6
     L2: 21.34
 interfaces:
   host:
