@@ -133,11 +133,11 @@ int main()
 
     // Regulating: a stop drops the integrator, and ON goes back to the SETV
     // setpoint, not to the SET duty from before.
-    vout(0.1f);
+    vout(2.6f);
     send("SETV 5");
     send("ON");
     run(500);
-    CHECK(duty == PWM_TOP); // Vout stays low, so the loop is wound up
+    CHECK(duty == 328); // Vout stays low, so the loop is wound up to its ceiling
     hostLevel[ESTOP] = LOW;
     run(1000);
     CHECK(!driving());
@@ -161,37 +161,76 @@ int main()
     CHECK(ledGreen());
 
     // It trips on more than 1 V above the SETV setpoint, for 50 samples in a
-    // row, and ON goes back to regulating, not to the last SET duty.
+    // row, also when the loop has the duty at 0 before that. ON goes back to
+    // regulating, not to the last SET duty.
     send("OFF");
     send("SET 255");
     send("SETV 5");
     vout(4.5f);
     send("ON");
     run(1100); // the setpoint has ramped to 5 V, and the loop is wound up
-    CHECK(v_ramp == 5.0f && duty == PWM_TOP);
+    CHECK(v_ramp == 5.0f && duty == 328);
     Serial.out.clear();
     vout(5.99f);
     run(60);
-    CHECK(driving());
-    vout(0.1f);
-    run(200);
+    CHECK(enabled && duty == 0);
+    vout(4.5f);
+    run(500);
+    CHECK(duty == 328);
     vout(6.05f);
     run(49);
-    CHECK(driving());
-    vout(5);
-    run(1);
+    CHECK(enabled && duty == 0);
+    vout(4.5f);
+    run(300);
     vout(6.05f);
     run(49);
-    CHECK(driving());
+    CHECK(enabled);
     CHECK(!printed("ERR: OV"));
     run(1);
-    CHECK(!driving());
+    CHECK(!enabled && !driving());
     CHECK(printed("ERR: OV"));
     run(100);
     send("STATUS");
     run(50);
     CHECK(printed("run:0 ") && printed("mode:SETV ") && printed("target:5.00V"));
+    // A capacitor that discharges with the duty at 0 is not a fault, however long
+    // it takes: a load switched off, or a lower setpoint.
+    vout(4.5f);
+    send("ON");
+    run(500);
+    Serial.out.clear();
+    for (float v = 9.5f; v > 5.2f; v -= 0.01f)
+    {
+        vout(v);
+        run(1);
+    }
+    CHECK(enabled && !printed("ERR"));
+    vout(4.9f);
+    run(20);
+    vout(5);
+    send("SETV 1");
+    run(2000);
+    CHECK(enabled && duty == 0 && !printed("ERR"));
+    send("OFF");
+    // At 0.25 V over the setpoint and more, the duty comes down three times as
+    // fast: 2.5 counts per volt and ms below that, 7.5 above.
+    send("SETV 5");
+    vout(4.5f);
+    send("ON");
+    run(600);
+    CHECK(duty == 328);
+    vout(5.2f);
+    run(20);
+    CHECK(duty > 310);
+    vout(4.5f);
+    run(300);
+    vout(6);
+    run(20);
+    CHECK(duty > 150 && duty < 200);
+    vout(5);
+    run(100);
     vout(0);
+    send("OFF");
     send("ON");
     CHECK(regulate);
     run(30);
@@ -200,13 +239,9 @@ int main()
     // Vout under half the setpoint at full duty, for 500 samples in a row, cuts
     // the output off: A0 has lost it, and the stage may be at 12 V.
     send("OFF");
-    vout(0.1f);
+    vout(6.5f);
     send("SETV 12");
     send("ON");
-    for (int i = 0; i < 1000 && duty < PWM_TOP; i++)
-        run(1);
-    CHECK(duty == PWM_TOP);
-    vout(6.5f); // the setpoint ramps up to 12 V
     run(3000);
     CHECK(v_ramp == 12.0f && duty == PWM_TOP && driving()); // a low bus is not a fault
     Serial.out.clear();
@@ -227,13 +262,30 @@ int main()
     run(1000);
     CHECK(!driving());
     // ON regulates again, with a new count.
-    vout(0.1f);
+    vout(5.9f);
     send("ON");
     CHECK(regulate);
-    run(600);
+    for (int i = 0; i < 3000 && v_ramp < 12.0f; i++)
+        run(1);
     CHECK(driving() && duty == PWM_TOP);
-    run(400);
+    run(500);
     CHECK(!driving());
+    // The duty stops at what the setpoint needs from a 9.8 V bus with 3 A drawn,
+    // and the cut-off works at that ceiling too.
+    for (const auto &c : {std::pair<const char *, int>{"SETV 1", 120}, {"SETV 5", 328}, {"SETV 8.2", 494}, {"SETV 8.3", 511}})
+    {
+        const float target = atof(c.first + 5);
+        vout(target * 0.6f);
+        send(c.first);
+        send("ON");
+        run(2500);
+        CHECK(v_ramp == target && duty == c.second && driving());
+        vout(target * 0.45f);
+        run(499);
+        CHECK(driving());
+        run(1);
+        CHECK(!driving());
+    }
     // An A0 that reads 0, or 2 counts, cuts off sooner: 10 samples in a row at 48
     // counts of duty or more. 3 counts do not.
     for (int raw : {0, 2, 3})
