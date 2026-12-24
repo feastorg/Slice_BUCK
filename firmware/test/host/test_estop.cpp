@@ -133,10 +133,11 @@ int main()
 
     // Regulating: a stop drops the integrator, and ON goes back to the SETV
     // setpoint, not to the SET duty from before.
+    vout(0.1f);
     send("SETV 5");
     send("ON");
     run(500);
-    CHECK(duty == PWM_TOP); // Vout reads 0, so the loop is wound up
+    CHECK(duty == PWM_TOP); // Vout stays low, so the loop is wound up
     hostLevel[ESTOP] = LOW;
     run(1000);
     CHECK(!driving());
@@ -172,7 +173,7 @@ int main()
     vout(5.99f);
     run(60);
     CHECK(driving());
-    vout(0);
+    vout(0.1f);
     run(200);
     vout(6.05f);
     run(49);
@@ -199,7 +200,7 @@ int main()
     // Vout under half the setpoint at full duty, for 500 samples in a row, cuts
     // the output off: A0 has lost it, and the stage may be at 12 V.
     send("OFF");
-    vout(0);
+    vout(0.1f);
     send("SETV 12");
     send("ON");
     for (int i = 0; i < 1000 && duty < PWM_TOP; i++)
@@ -225,14 +226,46 @@ int main()
     CHECK(ledAmber());
     run(1000);
     CHECK(!driving());
-    // ON regulates again, with a new count, and a dead A0 cuts it off again.
-    vout(0);
+    // ON regulates again, with a new count.
+    vout(0.1f);
     send("ON");
     CHECK(regulate);
     run(600);
     CHECK(driving() && duty == PWM_TOP);
     run(400);
     CHECK(!driving());
+    // An A0 that reads 0, or 2 counts, cuts off sooner: 10 samples in a row at 48
+    // counts of duty or more. 3 counts do not.
+    for (int raw : {0, 2, 3})
+    {
+        hostAnalog[A0] = raw;
+        send("ON");
+        for (int i = 0; i < 1000 && duty < 48; i++)
+            run(1);
+        run(9);
+        CHECK(driving());
+        Serial.out.clear();
+        run(1);
+        CHECK(driving() == (raw == 3));
+        CHECK(printed("ERR: UV vout:") == (raw < 3));
+        run(1);
+        CHECK(ledAmber() == (raw < 3));
+    }
+    // Not with a sample above that in between.
+    send("OFF");
+    hostAnalog[A0] = 3;
+    send("ON");
+    run(400);
+    hostAnalog[A0] = 0;
+    run(9);
+    hostAnalog[A0] = 3;
+    run(1);
+    hostAnalog[A0] = 0;
+    run(9);
+    CHECK(driving());
+    run(1);
+    CHECK(!driving());
+    vout(0);
     // Not in SET mode, which does not regulate.
     send("SET 255");
     send("ON");

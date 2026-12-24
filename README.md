@@ -121,13 +121,24 @@ setpoint while the stage is still switching, for 50 ms, the output turns off and
 the sketch prints `ERR: OV`. The status LED is amber until `ON` restarts it. The
 mode and setpoint stay, so after a trip under SETV, `ON` regulates again.
 
-Under-voltage cut-off: if Vout reads under half the SETV setpoint at 100 % duty
-for 0.5 s, the output turns off the same way, with `ERR: UV`. The causes are an
-A0 that has lost Vout (R7 open, R8 shorted), or no 12 V. **With a lost A0 the load
-sees up to 12 V until the cut-off**, 0.5 to 0.8 s in simulation. Find the fault, and
-take the load off J2, before you send `ON` again. A bus of 9.8 V with 3 A drawn does
-not trip the cut-off at any setpoint. It is not a protection against a short or an
-overload. `SET` does not regulate, so it has only the 13 V limit.
+Under-voltage cut-off, under SETV: the output turns off the same way, with
+`ERR: UV`, when Vout reads
+
+- 0 V for 10 ms while the duty is 9 % or more, or
+- under half the setpoint for 0.5 s at 100 % duty.
+
+The causes are an A0 that has lost Vout (R7 open, R8 shorted), or no 12 V, also for
+as little as 15 ms. In simulation at SETV 5 a load on a lost A0 sees up to 5.8 V when
+that happens before `ON`, and up to 9.1 V, over 5.5 V for 11 ms, when it happens while
+running (55 ms with nothing connected, as C9 empties slowly). Find the fault, and take
+the load off J2, before you send `ON` again. A bus of 9.8 V with 3 A drawn does not
+trip it at any setpoint.
+
+**It does not catch an A0 that is stuck at another value.** Stuck between half the
+setpoint and the setpoint, it lets the output go to 12 V and stay there, with no
+error. Below half, the load sees 12 V until the 0.5 s are over. It is not a protection
+against a short or an overload either. `SET` does not regulate, so it has only the
+13 V limit. A load that 12 V would destroy needs its own over-voltage protection.
 
 The switch stage has a SPICE check in `hardware/sim/`: run
 `python3 hardware/sim/check.py` from the repo root with `kicad-cli` and

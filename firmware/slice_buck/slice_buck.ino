@@ -54,6 +54,11 @@ const uint8_t OV_COUNT   = 50;      // consecutive 1 ms samples
 // 3 A still gives 9.5 V, 79 % of the highest setpoint.
 const float UV_PART      = 0.5f;
 const uint16_t UV_COUNT  = 500;     // consecutive 1 ms samples
+// Cut off sooner if A0 reads 0 at more duty than any start needs. In
+// simulation only a 5 mOhm short still read 0 at 48 counts, for 1 ms.
+const float DEAD_V       = 0.036f;  // up to 2 ADC counts, for A0's leakage in R8
+const uint16_t DEAD_DUTY = 48;      // counts, 9.4 %
+const uint8_t DEAD_COUNT = 10;      // consecutive 1 ms samples
 const float SLEW_V_PER_S = 5.0f;    // setpoint ramp
 const float KP           = 4.0f;    // counts per volt
 const float KI           = 2.5f;    // counts per volt per 1 ms sample
@@ -63,6 +68,7 @@ float v_ramp    = 0.0f;   // slewed setpoint the loop follows
 float integ     = 0.0f;   // integrator, counts
 uint8_t ovHits  = 0;
 uint16_t uvHits = 0;
+uint8_t deadHits = 0;
 bool  tripped = false;    // a cut-off or lost input, until ON
 
 // Timing
@@ -184,8 +190,11 @@ void controlStep() {
     }
     bool uv = regulate && duty == PWM_TOP && v < v_ramp * UV_PART;
     uvHits = uv ? uvHits + 1 : 0;
-    if (uvHits >= UV_COUNT) {
+    bool dead = regulate && duty >= DEAD_DUTY && v < DEAD_V;
+    deadHits = dead ? deadHits + 1 : 0;
+    if (uvHits >= UV_COUNT || deadHits >= DEAD_COUNT) {
       uvHits = 0;
+      deadHits = 0;
       tripped = true;
       shutdownOutput(F("UV"), v);
       return;
@@ -267,6 +276,7 @@ void handleLine(String s) {
     enabled = true;
     ovHits = 0;
     uvHits = 0;
+    deadHits = 0;
     tripped = false;
     if (regulate) { v_ramp = readVout(); integ = duty; }
     else applyDuty(openDuty);
