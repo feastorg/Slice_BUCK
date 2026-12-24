@@ -64,6 +64,20 @@ static void boot(int level)
     hostMsStep = 0;
 }
 
+// Runs until the duty is `to`, checks that no 1 ms step is over 5 counts, but
+// for the last one, from 495 or so to full on, and returns the steps it took.
+static int rampTo(int to, int from)
+{
+    CHECK(duty >= from);
+    int ms = 0;
+    for (int last = duty; last != to && ms < 1000; last = duty, ms++)
+    {
+        run(1);
+        CHECK(duty >= last && (duty <= last + 5 || (duty == 511 && last >= 491)));
+    }
+    return ms;
+}
+
 static int disables, enables;
 static unsigned long enabledAt;
 static void onDisable()
@@ -130,6 +144,7 @@ int main()
     // The stop left SET mode and its duty.
     CHECK(!regulate);
     send("ON");
+    run(60); // the duty ramps up
     CHECK(duty == 257);
 
     // Regulating: a stop drops the integrator, and ON goes back to the SETV
@@ -339,6 +354,7 @@ int main()
     CHECK(!regulate);
     vout(0);
     send("ON");
+    run(60); // the duty ramps up
     CHECK(duty == 257);
 
     // A number that is malformed or out of range changes nothing.
@@ -367,6 +383,98 @@ int main()
     CHECK(printed("ERR: OV"));
     vout(0);
     send("SETTOP 20000");
+
+    // SET's duty goes up by 5 counts per 1 ms and down at once.
+    vout(0);
+    send("OFF");
+    send("SETV 5"); // SET 0 would be no change
+    send("SET 255");
+    CHECK(duty == 0 && !driving());
+    send("ON");
+    CHECK(rampTo(511, 0) >= 98); // 0 to 496 in steps of 5, then full on
+    CHECK(driving() && !(TCCR1A & _BV(COM1A1)));
+    // Down at once, and up again from there.
+    Serial.in = "SET 100\n";
+    run(1);
+    CHECK(duty == 200);
+    send("SET 200");
+    CHECK(rampTo(401, 190) >= 37);
+    // The same SET again, or ON again, neither restarts the ramp nor skips it.
+    send("SET 0");
+    CHECK(duty == 0 && !driving());
+    send("SET 255");
+    run(20);
+    const int before = duty;
+    CHECK(before >= 100 && before < 130);
+    Serial.in = "SET 255\n";
+    run(1);
+    CHECK(duty == before + 5);
+    Serial.in = "ON\n";
+    run(2);
+    CHECK(duty == before + 15);
+    // A new SET in a ramp: a higher one goes on from here, a lower one that is
+    // still above here just ends the ramp sooner, and one below cuts it.
+    Serial.in = "SET 100\n";
+    run(1);
+    CHECK(duty == before + 20);
+    run(100);
+    CHECK(duty == 200);
+    send("SET 255");
+    run(10);
+    Serial.in = "SET 50\n";
+    run(1);
+    CHECK(duty == 100);
+    run(100);
+    CHECK(duty == 100);
+    // STATUS gives the duty in use and the one it ramps to.
+    send("SET 255");
+    send("STATUS");
+    run(10);
+    CHECK(printed("mode:SET ") && printed("target:511/511\r\n"));
+    CHECK(!printed("duty:511/511"));
+    // Every hold ends the ramp at once. Nothing moves until ON, which starts at 0.
+    for (int cut = 0; cut < 4; cut++)
+    {
+        send("OFF");
+        send("SET 255");
+        send("ON");
+        run(30);
+        CHECK(duty > 100 && duty < 300);
+        if (cut == 0)
+            hostLevel[ESTOP] = LOW;
+        else if (cut == 1)
+            Serial.in = "OFF\n";
+        else if (cut == 2)
+            vout(13.5f);
+        else
+            Serial.in = std::string(63, 'x');
+        run(cut == 2 ? 50 : 1);
+        CHECK(duty == 0 && !driving());
+        run(200);
+        hostLevel[ESTOP] = HIGH;
+        vout(0);
+        run(200);
+        CHECK(duty == 0 && !driving());
+        Serial.in = "ON\n";
+        run(1);
+        CHECK(duty <= 5);
+        CHECK(rampTo(511, 0) >= 95);
+    }
+    // From SETV it starts at the duty that the loop had.
+    vout(4.5f);
+    send("SETV 5");
+    run(600);
+    CHECK(duty == 328);
+    Serial.in = "SET 255\n";
+    run(1);
+    CHECK(!regulate && duty == 333);
+    CHECK(rampTo(511, 333) >= 32);
+    send("SETV 5");
+    run(600);
+    Serial.in = "SET 100\n";
+    run(1);
+    CHECK(duty == 200);
+    vout(0);
 
     // A flood of commands does not hide a stop: one line per loop pass.
     send("SET 128");
