@@ -76,9 +76,11 @@ into a loaf.
   after the JLC panel's rails are off and the edge is sanded; a break-off tab sits partly in front of it. C5 and C9 are polarised: the long lead (+) goes
   in the square pad, at the "+" mark, and the stripe (-) over the filled half of the circle. A
   reversed one can burst. C5 is across the 12 V bus.
-- Before the first `ON`, with the power off, measure about 2.2k from +12V to Q3's drain (R4). With
-  R4 open, Q1 does not turn off and J2 gets the full bus: 12 V instead of 5.9 V at 50 % duty in
-  simulation, until the sketch cuts off after 50 ms.
+- Before the first `ON`, check R4 with a meter: power off, the Slice out of the Loaf, red lead on
+  +12V (C5's +), black on Q3's drain, the single-pin side. It reads about 2.2k; 10k or more means
+  that R4 is open. Q1 then does not turn off between pulses and J2 gets the full bus: about 12 V
+  at any duty from 5 % up in simulation. Under `SET` the sketch does not cut this off, because it
+  is below the 13 V limit. `OFF` and the e-stop still do.
 - Tested: no bench records, and the firmware has not run on a board. The
   switch stage has a SPICE check and the e-stop handling host tests (see Use).
 
