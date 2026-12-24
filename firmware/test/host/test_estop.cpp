@@ -1,8 +1,10 @@
 // The e-stop on D2: LOW holds the output off, and only HIGH and a new ON
 // bring it back. Also the over- and under-voltage cut-offs, the serial commands and the
 // watchdog.
+#include <vector> // before the macros of Arduino.h
 #include <Arduino.h>
 #include "check.h"
+#include "late_byte.h"
 
 // Timer1, as the sketch uses it.
 uint8_t TCCR1A, TCCR1B;
@@ -929,9 +931,12 @@ int main()
             type(c.half);
             if (c.half[0] == '\1') // a line too long
                 type("7777777777777777777777777777777777777777"), type("7777777777777777777777777777777777777777 OFF");
-            run(gap - 60);
+            run(4800 - 60);
             CHECK(driving());
             Serial.out.clear();
+            run(gap - 4800);
+            if (gap > 5000 && c.half[0])
+                CHECK(printed(c.reply) && driving() == !strstr(c.reply, "OFF")); // with nothing behind it
             type(c.rest);
             run(60);
             const int now = !strcmp(c.half, "SET 1") || !strcmp(c.half, "SET 140") ? 140 : c.duty;
@@ -941,6 +946,21 @@ int main()
             else
                 CHECK(!printed("ERR"));
         }
+    // A byte that is there when the 5 s end, but waits behind a reply, is not late.
+    send("OFF");
+    type("SET 14");
+    run(4900 - 60);
+    Serial.room = 0;
+    run(50);
+    Serial.in = "1\n";
+    run(200);
+    Serial.room = SERIAL_TX_BUFFER_SIZE - 1;
+    run(60);
+    CHECK(openDuty == (141 * PWM_TOP + 127) / 255);
+    send("SET 128");
+    lateByte::test(run, [] { return enabled; }, "O", "N\n", "ON\n", "SETV 1OFF");
+    lateByte::cuts(run, [] { return std::vector<float>{(float)enabled, (float)regulate, v_target, (float)openDuty, R_TOP_OHM}; },
+                   {"ON", "SET 200", "SETV 12", " SETV 1.5 ", "SETTOP 22000"});
     // A zero byte alone is cut too, and what is left of an old line does not make the next
     // one old.
     for (const std::string &half : {std::string(1, '\0'), std::string("SET 1")})
@@ -951,8 +971,8 @@ int main()
         hostLevel[ESTOP] = LOW;
         run(5);
         hostLevel[ESTOP] = HIGH;
-        run(5200);
         Serial.out.clear();
+        run(5200);
         type("SET 140\n");
         CHECK(printed("ERR: line cut") && printed("OK: PWM=140"));
     }

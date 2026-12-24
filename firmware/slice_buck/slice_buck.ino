@@ -458,12 +458,13 @@ void pollOverrun() {
 }
 
 // Half a line would wait for ever: its rest, or just a line end, would run it hours
-// later. Only an OFF at its end counts, and half an OFF with its rest.
-bool dropCut() {
+// later. So it is dropped once it has waited for RX_LINE_MS, also if nothing more comes.
+// Only an OFF at its end counts, and half an OFF with its rest. n is how many bytes wait:
+// asked again, a byte that came in between would be read without this check.
+bool dropCut(int n) {
   static unsigned long lastByte = 0;
-  if (!Serial.available()) return false;
-  const bool cut = (rxLine.length() || rxTooLong) && millis() - lastByte >= RX_LINE_MS;
-  lastByte = millis();
+  const bool cut = !n && (rxLine.length() || rxTooLong) && millis() - lastByte >= RX_LINE_MS;
+  if (n || cut) lastByte = millis();
   if (!cut) return false;
   rxLine = "";
   rxTooLong = false;
@@ -476,8 +477,9 @@ bool dropCut() {
 // At most one line per loop pass, so a flood of commands cannot hold off the
 // e-stop or the control step.
 void pollSerial() {
-  if (dropCut()) return;
-  while (Serial.available()) {
+  int n = Serial.available();
+  if (dropCut(n)) return;
+  while (n--) {
     char c = (char)Serial.read();
     if (rxOld) {
       rxOld--;
