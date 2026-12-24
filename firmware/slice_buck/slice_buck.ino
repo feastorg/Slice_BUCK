@@ -178,10 +178,25 @@ void shutdownOutput(const __FlashStringHelper *why, float v) {
   Serial.print(F(" vout:"));
   Serial.print(v, 2);
   Serial.println(F("V, output off"));
+  markStale();
+}
+
+// Bytes that came before the output was cut off, or before a stop was released.
+// Only a line begun after that may run: half an ON left waiting would otherwise
+// turn the output on again with the next line end.
+String rxLine;             // the line in hand
+bool rxTooLong = false;
+uint8_t rxOld = 0;         // how many of the unread bytes are from before
+bool rxStale = false;      // the line in hand has one
+
+void markStale() {
+  rxOld = Serial.available();
+  rxStale = rxLine.length() > 0 || rxTooLong;
 }
 
 void onEstop(bsc::EStop::Event e) {
   if (e == bsc::EStop::Pressed) shutdownOutput(F("ESTOP"), readVout());
+  else if (e == bsc::EStop::Released) markStale();
 }
 
 // 1 ms control step: over-voltage check always; under-voltage check and PI
@@ -347,8 +362,6 @@ void handleLine(String s) {
 //---------------- Serial input ----------------
 const uint8_t LINE_MAX_CHARS = 80;
 const unsigned long RX_IDLE_MS = 100;
-String rxLine;             // the line in hand
-bool rxTooLong = false;
 bool rxOverrun = false;    // dropping input until the line is idle
 unsigned long t_lastRx = 0;
 
@@ -366,6 +379,8 @@ void pollOverrun() {
     rxTooLong = false;
     tripped = true;
     shutdownOutput(F("OVERRUN"), readVout());
+    rxOld = 0;
+    rxStale = false;
     t_lastRx = millis();
   }
   while (Serial.available()) {
@@ -380,16 +395,25 @@ void pollOverrun() {
 void pollSerial() {
   while (Serial.available()) {
     char c = (char)Serial.read();
-    if (c != '\n' && c != '\r') {
-      if (rxLine.length() < LINE_MAX_CHARS) rxLine += c;
-      else rxTooLong = true;
-    } else if (rxLine.length()) {
-      if (rxTooLong) Serial.println(F("ERR: line too long"));
-      else handleLine(rxLine);
-      rxLine = "";
-      rxTooLong = false;
-      return;
+    if (rxOld) {
+      rxOld--;
+      rxStale = true;
     }
+    if (c != '\n' && c != '\r') {
+      // a zero byte would end the line early
+      if (c != '\0' && rxLine.length() < LINE_MAX_CHARS) rxLine += c;
+      else rxTooLong = true;
+      continue;
+    }
+    const bool empty = !rxLine.length() && !rxTooLong, stale = rxStale;
+    rxStale = false;
+    if (empty) continue;
+    if (stale) Serial.println(F("ERR: STALE, send it again"));
+    else if (rxTooLong) Serial.println(F("ERR: line too long"));
+    else handleLine(rxLine);
+    rxLine = "";
+    rxTooLong = false;
+    return;
   }
 }
 

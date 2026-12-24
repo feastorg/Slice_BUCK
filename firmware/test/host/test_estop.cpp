@@ -9,9 +9,10 @@ uint8_t TCCR1A, TCCR1B;
 uint16_t ICR1, OCR1A;
 enum { WGM11 = 1, COM1A1 = 7, CS10 = 0, WGM12 = 3, WGM13 = 4 };
 
-// The Arduino builder declares a sketch's functions; here only this one is
-// used before it is defined.
+// The Arduino builder declares a sketch's functions; here only these are used
+// before they are defined.
 void formatStatusPart();
+void markStale();
 #include "../../slice_buck/slice_buck.ino"
 
 static const int ESTOP = 2, PWM = 9;
@@ -395,6 +396,65 @@ int main()
     CHECK(Serial.out == "ERR: line too long\r\n");
     send("SET 0001");
     CHECK(printed("OK: PWM=1"));
+
+    // A line begun before a stop, or during one, does not run after it, whether
+    // the sketch has read it or it still waits in the receive buffer. The same
+    // goes for one begun before a cut-off. One begun after does run.
+    send("SET 128");
+    struct { const char *before, *during, *after; } split[] = {
+        {"O", "", "N\n"}, {"", "O", "N\n"}, {"O", "N", "\n"}, {"ON", "", "\r\n"}, {"SET 255\nO", "", "N\n"}};
+    for (int cut = 0; cut < 2; cut++) // the e-stop, then an over-voltage
+        for (int unread = 0; unread < 2; unread++)
+            for (const auto &l : split)
+            {
+                if (cut && *l.during)
+                    continue; // a cut-off has no length
+                send("SET 128");
+                send("ON");
+                CHECK(driving());
+                run(5);
+                Serial.out.clear();
+                Serial.room = unread ? 0 : SERIAL_TX_BUFFER_SIZE - 1;
+                Serial.in += l.before;
+                run(3);
+                if (cut)
+                    vout(13.5f);
+                else
+                    hostLevel[ESTOP] = LOW;
+                run(100);
+                CHECK(!driving());
+                Serial.in += l.during;
+                run(3);
+                vout(0);
+                hostLevel[ESTOP] = HIGH;
+                run(100);
+                Serial.in += l.after;
+                run(1);
+                Serial.room = SERIAL_TX_BUFFER_SIZE - 1;
+                run(60);
+                CHECK(!driving());
+                CHECK(printed("ERR: STALE, send it again\r\n") && !printed("OK: ON"));
+                send("ON");
+                CHECK(printed("OK: ON") && driving());
+                send("OFF");
+            }
+    // A line end alone that waited through the release does not taint the next.
+    Serial.room = 0;
+    hostLevel[ESTOP] = LOW;
+    run(2);
+    Serial.in = "\n";
+    hostLevel[ESTOP] = HIGH;
+    run(100);
+    Serial.in += "ON\n";
+    Serial.room = SERIAL_TX_BUFFER_SIZE - 1;
+    run(60);
+    CHECK(driving());
+    // A zero byte does not end a line early.
+    Serial.out.clear();
+    Serial.in = std::string("SET 255\0 1\n", 11);
+    run(60);
+    CHECK(printed("ERR: line too long\r\n") && duty == 257);
+    send("OFF");
 
     // 62 bytes waiting are safe. 63 fill the buffer, so bytes may be lost: the
     // output goes off and nothing in hand or waiting is used.
