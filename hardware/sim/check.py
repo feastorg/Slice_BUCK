@@ -6,7 +6,8 @@ workbook, measures in an ngspice .control block, and compares each measure with 
 expected value (`expect` with `rtol` or `atol`, or `min`/`max` bounds; a measure with
 none is only printed). A [[case]] in expect.toml runs its analysis once more with its
 own `alter` lines (duty, load), `let` lines (derived vectors, after the run) and, if
-given, its own `.tran` line. Also checks that every
+given, its own `.tran` line. `drop` takes parts out of the netlist and `add` puts lines
+in, for a load that switches or a duty that ramps. Also checks that every
 ref listed in `mirrors` has the same value in the bench as in the real schematic.
 Exits 1 on any failure.
 
@@ -130,13 +131,17 @@ def main() -> int:
         case = cases.get(case_name, {})
         if "tran" in case:
             commands = [case["tran"] if c.lower().startswith(".tran") else c for c in commands]
+        drop = {ref.lower() for ref in case.get("drop", [])}
+        parts = [line for line in netlist.splitlines() if not drop or line.split(" ", 1)[0].lower() not in drop]
+        if len(netlist.splitlines()) - len(parts) != len(drop):
+            failures.append(f"case {case_name}: drop {sorted(drop)} does not match the netlist")
         # meas in the control block, after run: a .meas dot-line makes ngspice build
         # its save list from the expression.
         control = [*case.get("alter", []), "run", *case.get("let", []),
                    *(f"meas {analysis} {m['name']} {m['meas']}" for m in measures)]
         if case_name:
             print(f"-- case {case_name}: {case.get('note', '')}")
-        output = run(netlist, commands, control, f"buck_stage_{analysis}{'_' + case_name if case_name else ''}")
+        output = run("\n".join([*parts, *case.get("add", [])]), commands, control, f"buck_stage_{analysis}{'_' + case_name if case_name else ''}")
         for m in measures:
             judge(m, output, failures)
     for f in failures:
