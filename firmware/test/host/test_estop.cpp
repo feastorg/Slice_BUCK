@@ -253,7 +253,7 @@ int main()
     run(30);
     CHECK(driving() && duty < 20);
 
-    // Vout under half the setpoint at full duty, for 500 samples in a row, cuts
+    // Vout under 60 % of the setpoint at full duty, for 500 samples in a row, cuts
     // the output off: A0 has lost it, and the stage may be at 12 V.
     send("OFF");
     vout(5);
@@ -262,18 +262,18 @@ int main()
     run(3000);
     CHECK(v_ramp == 8.0f && duty == 484 && driving());
     Serial.out.clear();
-    vout(3.9f);
+    vout(4.7f);
     run(499);
     CHECK(driving());
-    vout(4.1f);
+    vout(4.9f);
     run(1);
-    vout(3.9f);
+    vout(4.7f);
     run(499);
     CHECK(driving());
     CHECK(!printed("ERR"));
     run(1);
     CHECK(!driving());
-    CHECK(printed("ERR: UV vout:3.8"));
+    CHECK(printed("ERR: UV vout:4.6"));
     run(1);
     CHECK(ledAmber());
     run(1000);
@@ -283,18 +283,46 @@ int main()
     for (const auto &c : {std::pair<const char *, int>{"SETV 1", 120}, {"SETV 5", 328}, {"SETV 8.2", 494}})
     {
         const float target = atof(c.first + 5);
-        vout(target * 0.6f);
+        vout(target * 0.62f);
         send(c.first);
         send("ON");
         CHECK(regulate);
         run(2500);
         CHECK(v_ramp == target && duty == c.second && driving());
-        vout(target * 0.45f);
+        vout(target * 0.58f);
         run(499);
         CHECK(driving());
         run(1);
         CHECK(!driving());
     }
+    // A 4 V bus with 3 A drawn, as a Nano at 4.35 V reads it: 15 % high. Vout is
+    // from the simulation. It cuts off after half a second, not before.
+    for (const auto &c : {std::pair<const char *, float>{"SETV 3.3", 1.54f}, {"SETV 5", 2.32f}, {"SETV 8", 3.68f}})
+    {
+        vout(atof(c.first + 5));
+        send(c.first);
+        send("ON");
+        run(2500);
+        vout(c.second * 5 / 4.35f);
+        run(400);
+        CHECK(driving());
+        run(300);
+        CHECK(!driving() && printed("ERR: UV"));
+    }
+    // The limit follows the ramped setpoint, not the target: a heavy load that
+    // holds Vout at 70 % of the ramp, with the duty at its cap, is not a fault.
+    vout(0);
+    send("SETV 12");
+    send("ON");
+    int atCap = 0;
+    while (v_ramp < 7.5f && enabled)
+    {
+        run(1);
+        vout(0.7f * v_ramp);
+        atCap += duty == dutyMax;
+    }
+    CHECK(driving() && atCap > 1000);
+    send("OFF");
     // From SETV 8.3 nothing caps the duty. Then Vout under what full duty gives
     // from a low bus with 3 A drawn, 7.67 V, cuts off after 3 samples.
     vout(7.8f);

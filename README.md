@@ -154,7 +154,7 @@ Under-voltage cut-off: the output turns off the same way, with `ERR: UV`, when V
 reads
 
 - under SETV, 0 V for 10 ms while the duty is 9 % or more;
-- under SETV, under half the setpoint for 0.5 s at the highest duty that setpoint may
+- under SETV, under 60 % of the setpoint for 0.5 s at the highest duty that setpoint may
   have;
 - under `SET`, and from SETV 8.3 up, less than 0.9 × (duty − 68) / 52 volts for three
   samples, about 4 ms, with the duty as STATUS shows it (0-511). That is 7.7 V at full
@@ -175,9 +175,9 @@ A low setpoint is no protection: the excess is the same, and longer. Find the fa
 and take the load off J2, before you send `ON` again. A bus of 9.8 V with 3 A drawn
 does not trip the cut-off at any setpoint.
 
-**It does not catch an A0 that is stuck at another value.** Stuck between half the
-setpoint and the setpoint, it lets the output go to the highest duty with no error:
-at SETV 5 that is 7.6 V into 5 Ω, and near 12 V with nothing connected. Below half,
+**It does not catch an A0 that is stuck at another value.** Stuck between 60 % of
+the setpoint and the setpoint, it lets the output go to the highest duty with no error:
+at SETV 5 that is 7.6 V into 5 Ω, and near 12 V with nothing connected. Below 60 %,
 the load sees that until the 0.5 s are over. It is not a protection against a short or
 an overload either. Upwards `SET` has only the 13 V limit, which acts after 50 ms. It
 does not need A0 to drive the output, but it cuts off when A0 reads too low. A load that
@@ -216,8 +216,9 @@ Under `SET`, and from SETV 8.3 up, the third case above cuts off first. **It doe
   give 26 to 28 V on J2 and 25 to 30 A in L2 in simulation, more than C9's 25 V and L2's
   5.5 A;
 - a bus that stays above about 7.7 V: from 8 V back to 12 V gives 15.1 V;
-- a dip while SETV 5.5 to 8.2 is set, where the duty may already reach 70 to 97 %: at
-  SETV 8 the bus back from 4 V gives 17.4 V with nothing connected.
+- a dip while SETV 5.5 to 8.2 is set, where the duty may already reach 70 to 97 %, unless
+  it lasts over 0.5 s and the second case cuts off: at SETV 8 the bus back from 4 V after
+  0.45 s gives 17.4 V with nothing connected and 15 V with 3 A drawn.
 
 For a load that cannot take this, add a clamp, or capacitance at the load. With 1 mF or
 more there, switching 3 A off with nothing else drawing can end in `ERR: OV` in
@@ -231,22 +232,30 @@ SETV 8.3 up there is no cap.
 
 `ERR: UV` looks at Vout, not at the bus. On a bus that stays at 4 V, in simulation:
 
-- With about 3 A drawn, SETV 3.3, 5 and 8 read under half their setpoint and cut off
-  after 0.52 s. At SETV 3.3 and 5 that is because of the duty cap: Vout is 1.5 and 2.3 V.
-  A dip shorter than 0.5 s does not cut off.
-- SETV 1 with 2.5 A drawn gives 0.5 V, just at the limit: it may stay on **with no
-  error**.
+- With about 3 A drawn, SETV 3.3 to 8.2 read under 60 % of their setpoint and cut off after
+  0.52 to 0.55 s. Up to about SETV 6 that is because of the duty cap: at SETV 3.3 and 5
+  Vout is 1.5 and 2.3 V. Below about SETV 2.5 it is on the edge: with a resistive load and
+  the Nano at 4.35 to 4.6 V the cut-off may not come. A dip shorter than 0.5 s does not cut
+  off.
 - `SET 255` and SETV 8.3 to 12 cut off within about 20 ms, with or without a load.
-- With nothing connected, SETV 5 stays on at 3.9 V **with no error**, and SETV 8 may.
+- With nothing connected, SETV 5 stays on at 3.9 V **with no error**. SETV 8 cuts off after
+  0.55 s.
 
-So a lower output than asked for can go unreported: read `est_vout` in STATUS. This holds
-while USB feeds the Nano. Its 5 V is then about 4.6 V, so `est_vout` reads about 9 % too high.
-The cut-offs above at SETV 3.3, 5 and 8 are then on the edge and may not come: the list is for a Nano
-at 5.0 V. At 4.6 V, 5 and 8 cut off after about 1 s and 3.3 did not, and at 4.5 V none did (simulated).
-So do not wait for `ERR: UV`: if `est_vout` stays well under the setpoint for more than a second,
-send `OFF` and check the 12 V before the next `ON`.
-With the cable out the Nano resets instead and the output goes off, as above. I calculated that
-and did not simulate it.
+This holds while USB feeds the Nano, whose 5 V may then be 4.35 to 4.6 V. `est_vout` reads
+15 to 9 % too high in that case, and the cut-offs above still come (simulated from 4.35 to
+5.1 V). What changes is how low the bus must be, with 3 A drawn at SETV 3.3 to 8.2:
+
+| Nano's supply | Cuts off up to a bus of |
+| --- | --- |
+| 5.0 V | 5.0 to 5.3 V |
+| 4.6 V | 4.6 to 4.9 V |
+| 4.35 V | 4.4 to 4.7 V |
+
+**Above that, and with a lighter load, a lower output than asked for goes unreported.** If
+`est_vout` stays under the setpoint for more than a second and no `ERR: UV` has come, send
+`OFF` and check the 12 V before the next `ON`: a bus that comes back at once can still ring
+J2. With the cable out the Nano resets instead and the output goes off, as above. I
+calculated that and did not simulate it.
 
 ### The duty ramp
 
