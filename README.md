@@ -157,7 +157,7 @@ after a trip under SETV, `ON` regulates again.
 
 **A fault that is already there at `ON`,** also at the first one after a power-up, is
 reported after about 5 s: `ON` first takes the voltage on J2 for a charged output, which
-falls by 0.1 V within that time as R9 discharges it. Until then the status LED is green, so
+falls by 0.1 V within that time as R9 discharges it. Each `ON` starts the 5 s again. Until then the status LED is green, so
 check `est_vout`: with nothing wrong it falls to the setpoint. Two limits:
 
 - With more than 50 mF on J2 the discharge is slower, and `ERR: OV` can come without a
