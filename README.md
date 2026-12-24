@@ -133,7 +133,7 @@ answers `ERR` and changes nothing.
 Over-voltage cut-off: the output turns off and the sketch prints `ERR: OV` if Vout
 stays above 13 V for 50 ms, or more than 1 V above the SETV setpoint for 50 ms from
 when the stage was still switching. An output that only discharges, after a load has
-been switched off or the setpoint lowered, does not trip it. The status LED is amber
+been switched off or the setpoint lowered, normally does not trip it. The status LED is amber
 until `ON` restarts it. The mode and setpoint stay, so after a trip under SETV, `ON`
 regulates again.
 
@@ -192,13 +192,16 @@ the output stays off until `ON`, also when the bus comes back.
 With nothing to cap the duty, a bus that comes back at once would ring J2 to about 20 V.
 Under `SET`, and from SETV 8.3 up, the third case above cuts off first. **It does not see**
 
-- a dip that ends within about 3 ms: at `SET 255` the bus at 0 V for 1 ms gives 21.4 V
-  on J2 and 15.6 A in L2;
+- a dip that ends within about 3 ms: at `SET 255`, the bus pulled to 0 V and back can
+  give 26 to 28 V on J2 and 25 to 30 A in L2 in simulation, more than C9's 25 V and L2's
+  5.5 A;
 - a bus that stays above about 7.7 V: from 8 V back to 12 V gives 15.1 V;
 - a dip while SETV 5.5 to 8.2 is set, where the duty may already reach 70 to 97 %: at
   SETV 8 the bus back from 4 V gives 17.4 V with nothing connected.
 
-For a load that cannot take this, add capacitance at the load, or a clamp.
+For a load that cannot take this, add a clamp, or capacitance at the load. With 1 mF or
+more there, switching 3 A off with nothing else drawing can end in `ERR: OV` in
+simulation, because Vout stays more than 1 V high for over 50 ms.
 
 To limit it, SETV caps the duty at what the setpoint needs from a 9.8 V bus with 3 A
 drawn. On a lower bus a heavy load can therefore get less than its setpoint. From
