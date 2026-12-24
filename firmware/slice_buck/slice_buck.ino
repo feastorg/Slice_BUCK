@@ -42,6 +42,10 @@ const uint16_t PWM_TOP      = 511;   // 16 MHz / 512 = 31.25 kHz
 const uint16_t PWM_FULL_MIN = 496;   // ~97 %: from here on drive 100 %
 uint16_t duty = 0;                   // 0..PWM_TOP as applied
 int openDuty = 0;                    // SET request, 0..PWM_TOP
+// SET's duty goes up by at most this per 1 ms control step, from the duty in
+// use, and down at once. A step to 100 % rings L2 and C9: about 20 V on J2,
+// and more current in L2 than its 5.5 A rating.
+const uint8_t OPEN_STEP = 5;
 bool enabled = false;
 
 // Regulation (SETV)
@@ -230,7 +234,11 @@ void controlStep() {
       return;
     }
   }
-  if (!enabled || !regulate) return;
+  if (!enabled) return;
+  if (!regulate) {
+    if (duty < openDuty) applyDuty(min(duty + OPEN_STEP, openDuty));
+    return;
+  }
 
   // slew the setpoint toward the target
   const float step = SLEW_V_PER_S * (CTRL_MS / 1000.0f);
@@ -282,7 +290,13 @@ void formatStatusPart() {
       statusOut.print(F(" est_vout:"));
       statusOut.print(estimateVout(adcToVolts(statusRaw)), 3);
       statusOut.print(F("V"));
-      if (!regulate) { statusOut.println(); statusPart = 0; }
+      if (!regulate) {
+        statusOut.print(F(" target:"));  // of duty:, which ramps up to it
+        statusOut.print(openDuty);
+        statusOut.print(F("/"));
+        statusOut.println(PWM_TOP);
+        statusPart = 0;
+      }
       break;
     case 6:
       statusOut.print(F(" target:"));
@@ -311,7 +325,6 @@ void handleLine(String s) {
     deadHits = 0;
     tripped = false;
     if (regulate) { v_ramp = readVout(); integ = duty; }
-    else applyDuty(openDuty);
     Serial.println(F("OK: ON"));
     return;
   }
@@ -338,7 +351,7 @@ void handleLine(String s) {
     if (!bsc::parseLong(s.c_str() + 4, 0, 255, &val)) { Serial.println(F("ERR: SET 0-255")); return; }
     regulate = false;
     openDuty = (int)((val * PWM_TOP + 127) / 255);
-    applyDuty(openDuty);
+    if (duty > openDuty) applyDuty(openDuty);  // up in controlStep()
     Serial.print(F("OK: PWM="));
     Serial.println(val);
     return;
