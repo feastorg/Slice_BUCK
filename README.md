@@ -137,11 +137,16 @@ been switched off or the setpoint lowered, does not trip it. The status LED is a
 until `ON` restarts it. The mode and setpoint stay, so after a trip under SETV, `ON`
 regulates again.
 
-Under-voltage cut-off, under SETV: the output turns off the same way, with
-`ERR: UV`, when Vout reads
+Under-voltage cut-off: the output turns off the same way, with `ERR: UV`, when Vout
+reads
 
-- 0 V for 10 ms while the duty is 9 % or more, or
-- under half the setpoint for 0.5 s at the highest duty that setpoint may have.
+- under SETV, 0 V for 10 ms while the duty is 9 % or more;
+- under SETV, under half the setpoint for 0.5 s at the highest duty that setpoint may
+  have;
+- under `SET`, and from SETV 8.3 up, less than 0.9 × (duty − 68) / 52 volts for three
+  samples, about 4 ms, with the duty as STATUS shows it (0-511). That is 7.7 V at full
+  duty and 3.3 V at `SET 128`; up to `SET 33` there is no limit. A 9.8 V bus gives more
+  than that with 3 A drawn, and a load step of 3 A did not trip it in simulation.
 
 The causes are an A0 that has lost Vout (R7 open, R8 shorted), or no 12 V, also for
 as little as 12 ms. In simulation, with a lost A0:
@@ -161,7 +166,8 @@ does not trip the cut-off at any setpoint.
 setpoint and the setpoint, it lets the output go to the highest duty with no error:
 at SETV 5 that is 7.6 V into 5 Ω, and near 12 V with nothing connected. Below half,
 the load sees that until the 0.5 s are over. It is not a protection against a short or
-an overload either. `SET` does not regulate, so it has only the 13 V limit, and that acts after 50 ms. A load that
+an overload either. Upwards `SET` has only the 13 V limit, which acts after 50 ms. It
+does not need A0 to drive the output, but it cuts off when A0 reads too low. A load that
 12 V would destroy needs its own over-voltage protection.
 
 ### What a load step or a bus dip does
@@ -175,10 +181,22 @@ simulation at SETV 5:
   0.17 s, as only R9 discharges C9. The peak is the energy in L2 and the ringing of the output
   filter: no firmware stops it.
 - **The bus falls to 4 V and comes back within 1 ms:** a peak of 8.3 V with 3 A drawn, 10.1 V with
-  nothing connected.
+  nothing connected. This is SETV 5, where the duty is capped; `SET 255` cuts off, see below.
 
 C9 is 470 µF for the first of these: with 100 µF the peaks are 9.1 V and 9.9 V. After `OFF` or an
 e-stop with nothing connected, C9 takes about 1 s to fall from 12 V to 1 V.
+
+**Switch the 12 V on before `ON`.** Without the bus `ERR: UV` cuts off within 0.1 s, and
+the output stays off until `ON`, also when the bus comes back.
+
+With nothing to cap the duty, a bus that comes back at once would ring J2 to about 20 V.
+Under `SET`, and from SETV 8.3 up, the third case above cuts off first. **It does not see**
+
+- a dip that ends within about 3 ms: at `SET 255` the bus at 0 V for 1 ms gives 21.4 V
+  on J2 and 15.6 A in L2;
+- a bus that stays above about 7.7 V: from 8 V back to 12 V gives 15.1 V;
+- a dip while SETV 5.5 to 8.2 is set, where the duty may already reach 70 to 97 %: at
+  SETV 8 the bus back from 4 V gives 17.4 V with nothing connected.
 
 For a load that cannot take this, add capacitance at the load, or a clamp.
 
@@ -190,11 +208,13 @@ SETV 8.3 up there is no cap.
 
 `ERR: UV` looks at Vout, not at the bus. On a bus that stays at 4 V, in simulation:
 
-- With about 3 A drawn (2.5 A at SETV 1), SETV 1, 3.3, 5, 8 and 12 all read under half
-  their setpoint and cut off after 0.51 to 0.55 s. At SETV 1, 3.3 and 5 that is because of
-  the duty cap: Vout is 0.5, 1.5 and 2.3 V. A dip shorter than 0.5 s does not cut off.
-- With nothing connected, SETV 5 stays on at 3.9 V **with no error**. SETV 8 and 12 cut
-  off.
+- With about 3 A drawn, SETV 3.3, 5 and 8 read under half their setpoint and cut off
+  after 0.52 s. At SETV 3.3 and 5 that is because of the duty cap: Vout is 1.5 and 2.3 V.
+  A dip shorter than 0.5 s does not cut off.
+- SETV 1 with 2.5 A drawn gives 0.5 V, just at the limit: it may stay on **with no
+  error**.
+- `SET 255` and SETV 8.3 to 12 cut off within about 20 ms, with or without a load.
+- With nothing connected, SETV 5 stays on at 3.9 V **with no error**, and SETV 8 may.
 
 So a lower output than asked for can go unreported: read `est_vout` in STATUS. This holds
 while USB keeps the Nano at 5 V. Without USB its 5 V falls with the bus, the ADC then

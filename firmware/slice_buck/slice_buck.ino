@@ -78,6 +78,12 @@ const float CEIL_BASE    = 68.0f;
 const float HIGH_MARGIN  = 0.25f;
 const float KI_DOWN      = 3.0f;    // times KI
 uint16_t dutyMax = PWM_TOP;         // this ceiling, as last applied
+// Where nothing caps the duty (SET, and SETV near 12 V) the same line is the
+// least Vout that a duty gives: 9.8 V in, 3 A out. Cut off under this part of
+// it: the bus is gone or low, and its return would ring L2 and C9. A load step
+// of 3 A never read that low in simulation.
+const float BUS_PART     = 0.9f;
+const uint8_t BUS_COUNT  = 3;       // consecutive 1 ms samples
 bool  regulate  = false;
 float v_target  = 0.0f;   // requested
 float v_ramp    = 0.0f;   // slewed setpoint the loop follows
@@ -86,6 +92,7 @@ uint8_t ovHits  = 0;
 float   ovFrom  = 0.0f;   // Vout when the stage last switched
 uint16_t uvHits = 0;
 uint8_t deadHits = 0;
+uint8_t busHits = 0;
 bool  tripped = false;    // a cut-off or lost input, until ON
 
 // Timing
@@ -226,9 +233,13 @@ void controlStep() {
     uvHits = uv ? uvHits + 1 : 0;
     bool dead = regulate && duty >= DEAD_DUTY && v < DEAD_V;
     deadHits = dead ? deadHits + 1 : 0;
-    if (uvHits >= UV_COUNT || deadHits >= DEAD_COUNT) {
+    bool low = (!regulate || dutyMax == PWM_TOP) &&
+               v < BUS_PART * (duty - CEIL_BASE) / CEIL_PER_V;
+    busHits = low ? busHits + 1 : 0;
+    if (uvHits >= UV_COUNT || deadHits >= DEAD_COUNT || busHits >= BUS_COUNT) {
       uvHits = 0;
       deadHits = 0;
+      busHits = 0;
       tripped = true;
       shutdownOutput(F("UV"), v);
       return;
@@ -323,6 +334,7 @@ void handleLine(String s) {
     ovHits = 0;
     uvHits = 0;
     deadHits = 0;
+    busHits = 0;
     tripped = false;
     if (regulate) { v_ramp = readVout(); integ = duty; }
     Serial.println(F("OK: ON"));

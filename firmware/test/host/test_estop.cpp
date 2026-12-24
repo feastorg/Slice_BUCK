@@ -143,6 +143,7 @@ int main()
 
     // The stop left SET mode and its duty.
     CHECK(!regulate);
+    vout(12); // what a duty gives with little load
     send("ON");
     run(60); // the duty ramps up
     CHECK(duty == 257);
@@ -255,45 +256,37 @@ int main()
     // Vout under half the setpoint at full duty, for 500 samples in a row, cuts
     // the output off: A0 has lost it, and the stage may be at 12 V.
     send("OFF");
-    vout(6.5f);
-    send("SETV 12");
+    vout(5);
+    send("SETV 8");
     send("ON");
     run(3000);
-    CHECK(v_ramp == 12.0f && duty == PWM_TOP && driving()); // a low bus is not a fault
+    CHECK(v_ramp == 8.0f && duty == 484 && driving());
     Serial.out.clear();
-    vout(5.9f);
+    vout(3.9f);
     run(499);
     CHECK(driving());
-    vout(6.1f);
+    vout(4.1f);
     run(1);
-    vout(5.9f);
+    vout(3.9f);
     run(499);
     CHECK(driving());
     CHECK(!printed("ERR"));
     run(1);
     CHECK(!driving());
-    CHECK(printed("ERR: UV vout:5.8"));
+    CHECK(printed("ERR: UV vout:3.8"));
     run(1);
     CHECK(ledAmber());
     run(1000);
     CHECK(!driving());
-    // ON regulates again, with a new count.
-    vout(5.9f);
-    send("ON");
-    CHECK(regulate);
-    for (int i = 0; i < 3000 && v_ramp < 12.0f; i++)
-        run(1);
-    CHECK(driving() && duty == PWM_TOP);
-    run(500);
-    CHECK(!driving());
-    // The duty stops at what the setpoint needs from a 9.8 V bus with 3 A drawn,
-    // and the cut-off works at that ceiling too.
-    for (const auto &c : {std::pair<const char *, int>{"SETV 1", 120}, {"SETV 5", 328}, {"SETV 8.2", 494}, {"SETV 8.3", 511}})
+    // ON regulates again, with a new count. The duty stops at what the setpoint
+    // needs from a 9.8 V bus with 3 A drawn, and the cut-off works there too.
+    for (const auto &c : {std::pair<const char *, int>{"SETV 1", 120}, {"SETV 5", 328}, {"SETV 8.2", 494}})
     {
         const float target = atof(c.first + 5);
         vout(target * 0.6f);
         send(c.first);
         send("ON");
+        CHECK(regulate);
         run(2500);
         CHECK(v_ramp == target && duty == c.second && driving());
         vout(target * 0.45f);
@@ -302,6 +295,33 @@ int main()
         run(1);
         CHECK(!driving());
     }
+    // From SETV 8.3 nothing caps the duty. Then Vout under what full duty gives
+    // from a low bus with 3 A drawn, 7.67 V, cuts off after 3 samples.
+    vout(7.8f);
+    send("SETV 12");
+    send("ON");
+    run(3000);
+    CHECK(v_ramp == 12.0f && duty == PWM_TOP && driving()); // a low bus is not a fault
+    Serial.out.clear();
+    vout(7.6f);
+    run(2);
+    vout(7.8f);
+    run(1);
+    vout(7.6f);
+    run(2);
+    CHECK(driving() && !printed("ERR"));
+    run(1);
+    CHECK(!driving() && printed("ERR: UV vout:7.6"));
+    run(1);
+    CHECK(ledAmber());
+    vout(6.5f); // the same reading under the cap is only a dip
+    send("SETV 8.2");
+    send("ON");
+    run(400);
+    CHECK(driving());
+    send("OFF");
+    run(1); // from here the last SETV was capped
+    send("SETV 5");
     // An A0 that reads 0, or 2 counts, cuts off sooner: 10 samples in a row at 48
     // counts of duty or more. 3 counts do not.
     for (int raw : {0, 2, 3})
@@ -334,16 +354,59 @@ int main()
     run(1);
     CHECK(!driving());
     vout(0);
-    // Not in SET mode, which does not regulate.
+    // In SET mode each duty has its limit: 0.9 * (duty - 68) / 52 volts, none up
+    // to 68 counts. 3 samples under it cut off, and ON starts from 0 again.
+    vout(12);
     send("SET 255");
     send("ON");
     run(2000);
     CHECK(driving() && duty == PWM_TOP);
+    for (const auto &c : {std::pair<int, float>{200, 5.76f}, {128, 3.27f}, {60, 0.90f}})
+    {
+        char line[12];
+        snprintf(line, sizeof line, "SET %d", c.first);
+        vout(12);
+        send(line);
+        send("ON");
+        run(120);
+        vout(c.second + 0.05f);
+        run(100);
+        CHECK(driving());
+        vout(c.second - 0.05f);
+        run(2);
+        vout(12);
+        run(1);
+        vout(c.second - 0.05f);
+        run(2);
+        CHECK(driving());
+        Serial.out.clear();
+        run(1);
+        CHECK(!driving() && duty == 0 && printed("ERR: UV vout:"));
+        vout(12); // the bus is back: nothing until ON
+        run(200);
+        CHECK(!driving());
+    }
+    vout(0); // a duty that may give nothing with a load
+    send("SET 34");
+    send("ON");
+    run(1000);
+    CHECK(driving() && duty == 68);
+    // No bus at ON, or a dead A0: off before the duty is up.
     send("OFF");
+    send("SET 255");
+    Serial.in = "ON\n";
+    int most = 0;
+    for (int i = 0; i < 200; i++)
+    {
+        run(1);
+        most = duty > most ? duty : most;
+    }
+    CHECK(!driving() && most > 68 && most < 90 && printed("ERR: UV vout:0.00V"));
+    vout(12);
     send("SETV 5");
     send("ON");
 
-    // In SET mode only the 13 V limit applies, and ON restores the duty.
+    // Upwards SET has the 13 V limit, and ON restores the duty.
     send("SET 128");
     vout(12.9f);
     run(100);
@@ -352,7 +415,7 @@ int main()
     run(100);
     CHECK(!driving());
     CHECK(!regulate);
-    vout(0);
+    vout(12);
     send("ON");
     run(60); // the duty ramps up
     CHECK(duty == 257);
@@ -381,11 +444,11 @@ int main()
     run(100);
     CHECK(!driving());
     CHECK(printed("ERR: OV"));
-    vout(0);
+    vout(12);
     send("SETTOP 20000");
 
     // SET's duty goes up by 5 counts per 1 ms and down at once.
-    vout(0);
+    vout(12);
     send("OFF");
     send("SETV 5"); // SET 0 would be no change
     send("SET 255");
@@ -452,7 +515,7 @@ int main()
         CHECK(duty == 0 && !driving());
         run(200);
         hostLevel[ESTOP] = HIGH;
-        vout(0);
+        vout(12);
         run(200);
         CHECK(duty == 0 && !driving());
         Serial.in = "ON\n";
@@ -467,14 +530,16 @@ int main()
     CHECK(duty == 328);
     Serial.in = "SET 255\n";
     run(1);
+    vout(12);
     CHECK(!regulate && duty == 333);
     CHECK(rampTo(511, 333) >= 32);
+    vout(4.5f);
     send("SETV 5");
     run(600);
     Serial.in = "SET 100\n";
     run(1);
     CHECK(duty == 200);
-    vout(0);
+    vout(12);
 
     // A flood of commands does not hide a stop: one line per loop pass.
     send("SET 128");
@@ -533,7 +598,7 @@ int main()
                 CHECK(!driving());
                 Serial.in += l.during;
                 run(3);
-                vout(0);
+                vout(12);
                 hostLevel[ESTOP] = HIGH;
                 run(100);
                 Serial.in += l.after;
@@ -563,6 +628,7 @@ int main()
     run(60);
     CHECK(printed("ERR: line too long\r\n") && duty == 257);
     send("OFF");
+    vout(0);
 
     // 62 bytes waiting are safe. 63 fill the buffer, so bytes may be lost: the
     // output goes off and nothing in hand or waiting is used.
