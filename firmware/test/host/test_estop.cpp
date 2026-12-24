@@ -309,6 +309,20 @@ int main()
         run(300);
         CHECK(!driving() && printed("ERR: UV"));
     }
+    // The limit follows the ramped setpoint, not the target: a heavy load that
+    // holds Vout at 70 % of the ramp, with the duty at its cap, is not a fault.
+    vout(0);
+    send("SETV 12");
+    send("ON");
+    int atCap = 0;
+    while (v_ramp < 7.5f && enabled)
+    {
+        run(1);
+        vout(0.7f * v_ramp);
+        atCap += duty == dutyMax;
+    }
+    CHECK(driving() && atCap > 1000);
+    send("OFF");
     // From SETV 8.3 nothing caps the duty. Then Vout under what full duty gives
     // from a low bus with 3 A drawn, 7.67 V, cuts off after 3 samples.
     vout(7.8f);

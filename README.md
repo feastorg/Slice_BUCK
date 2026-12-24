@@ -232,9 +232,11 @@ SETV 8.3 up there is no cap.
 
 `ERR: UV` looks at Vout, not at the bus. On a bus that stays at 4 V, in simulation:
 
-- With about 3 A drawn, SETV 1 to 8.2 read under 60 % of their setpoint and cut off after
-  0.52 to 0.55 s. Up to about SETV 6 that is because of the duty cap: at SETV 1, 3.3 and 5
-  Vout is 0.5, 1.5 and 2.3 V. A dip shorter than 0.5 s does not cut off.
+- With about 3 A drawn, SETV 3.3 to 8.2 read under 60 % of their setpoint and cut off after
+  0.52 to 0.55 s. Up to about SETV 6 that is because of the duty cap: at SETV 3.3 and 5
+  Vout is 1.5 and 2.3 V. Below about SETV 2.5 it is on the edge: with a resistive load and
+  the Nano at 4.35 to 4.6 V the cut-off may not come. A dip shorter than 0.5 s does not cut
+  off.
 - `SET 255` and SETV 8.3 to 12 cut off within about 20 ms, with or without a load.
 - With nothing connected, SETV 5 stays on at 3.9 V **with no error**. SETV 8 cuts off after
   0.55 s.
