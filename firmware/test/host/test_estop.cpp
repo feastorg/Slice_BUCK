@@ -908,6 +908,54 @@ int main()
             send("STATUS"); // the next line is a new one
             CHECK(!printed("ERR"));
         }
+    // Half a line that stops for 5 s is dropped: neither its rest nor a line end runs it.
+    // An OFF in it counts, also with its rest only.
+    struct { const char *half, *rest, *reply; bool on; int duty; } cuts[] = {
+        {"SET 140", "\n", "ERR: line cut", true, 128}, {"SET 1", "40\n", "ERR: line cut", true, 128}, {"SETV 1", "2\n", "ERR: line cut", true, 128},
+        {"SETV 1", "SET 140\n", "ERR: line cut", true, 140}, {"\1OFF", "\r\n", "OK: OFF\r\n", false, 128}, {"SETV 1OFF ", "SET 140\r", "OK: OFF\r\n", false, 140},
+        {"OF", "F\n", "ERR: line cut", false, 128}, {"", "SET 140\n", "OK: PWM=140", true, 140}};
+    const auto type = [](const char *s) {
+        Serial.in += s;
+        run(60); // a STATUS line may be on its way
+    };
+    for (const auto &c : cuts)
+        for (int gap : {4800, 5200})
+        {
+            if (gap == 4800 && !strncmp(c.half, "SETV 1", 6))
+                continue; // the other rows are about the drop
+            send("SET 128");
+            send("ON");
+            run(50);
+            type(c.half);
+            if (c.half[0] == '\1') // a line too long
+                type("7777777777777777777777777777777777777777"), type("7777777777777777777777777777777777777777 OFF");
+            run(gap - 60);
+            CHECK(driving());
+            Serial.out.clear();
+            type(c.rest);
+            run(60);
+            const int now = !strcmp(c.half, "SET 1") || !strcmp(c.half, "SET 140") ? 140 : c.duty;
+            CHECK(driving() == c.on && openDuty == ((gap > 5000 ? c.duty : now) * PWM_TOP + 127) / 255 && !regulate);
+            if (gap > 5000)
+                CHECK(printed(c.reply) && printed("ERR") == (c.reply[0] == 'E'));
+            else
+                CHECK(!printed("ERR"));
+        }
+    // A zero byte alone is cut too, and what is left of an old line does not make the next
+    // one old.
+    for (const std::string &half : {std::string(1, '\0'), std::string("SET 1")})
+    {
+        send("SET 128");
+        Serial.in = half;
+        run(60);
+        hostLevel[ESTOP] = LOW;
+        run(5);
+        hostLevel[ESTOP] = HIGH;
+        run(5200);
+        Serial.out.clear();
+        type("SET 140\n");
+        CHECK(printed("ERR: line cut") && printed("OK: PWM=140"));
+    }
     send("OFF");
     send("SETV 5");
     hostAnalog[A0] = fb;

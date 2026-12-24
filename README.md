@@ -128,6 +128,10 @@ output on. Only an `OFF` always counts, however old it is, and at the end of any
 also behind half a line that was cut: `SETV 5OFF` turns the output off. With anything but
 spaces behind it, it is no `OFF`.
 
+A line that stops for 5 s before its end is dropped, and the next byte answers
+`ERR: line cut, send it again`, so half an `ON` or `SETV 1` cannot run later. An `OFF`
+that waits like that counts when the next byte comes.
+
 So do not paste a long list of commands: replies are longer than most commands, so
 the sketch falls behind and the paste cuts the output off. Twenty short lines at
 once did that in simulation. Even ten can, when they arrive around the
