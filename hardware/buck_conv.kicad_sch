@@ -2906,7 +2906,7 @@
 				)
 			)
 		)
-		(property "MPN" "RC0805FR-7W2K2L"
+		(property "MPN" "0805W8F2201T5E"
 			(at 81.28 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -2917,7 +2917,7 @@
 				)
 			)
 		)
-		(property "LCSC" "hand"
+		(property "LCSC" "C17520"
 			(at 81.28 54.61 0)
 			(hide yes)
 			(show_name no)
