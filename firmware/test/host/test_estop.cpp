@@ -670,6 +670,23 @@ int main()
     CHECK(driving() && regulate);
     CHECK(ledGreen());
 
+    // A stop, or an overrun, that ends while bytes are still being dropped does
+    // not make the first line after them an old one.
+    Serial.in = std::string(63, 'x');
+    hostLevel[ESTOP] = LOW;
+    run(50);
+    hostLevel[ESTOP] = HIGH;
+    for (int i = 0; i < 60; i++)
+    {
+        Serial.in += "ON\n";
+        run(1);
+    }
+    run(150);
+    CHECK(!driving());
+    send("ON");
+    run(50);
+    CHECK(printed("OK: ON\r\n") && driving());
+
     // STATUS carries the state, and its longest line fits the buffer.
     hostLevel[ESTOP] = LOW;
     run(5);

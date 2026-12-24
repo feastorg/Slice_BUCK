@@ -404,7 +404,6 @@ void pollOverrun() {
     rxTooLong = false;
     tripped = true;
     shutdownOutput(F("OVERRUN"), readVout());
-    rxOld = 0;
     rxStale = false;
     t_lastRx = millis();
   }
@@ -412,7 +411,10 @@ void pollOverrun() {
     Serial.read();
     t_lastRx = millis();
   }
-  if (millis() - t_lastRx >= RX_IDLE_MS) rxOverrun = false;
+  if (millis() - t_lastRx >= RX_IDLE_MS) {
+    rxOverrun = false;
+    rxOld = 0;  // those were dropped with the rest
+  }
 }
 
 // At most one line per loop pass, so a flood of commands cannot hold off the
