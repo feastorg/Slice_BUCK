@@ -260,6 +260,77 @@ int main()
     CHECK(enabled && duty == 0);
     run(3);
     CHECK(!enabled && printed("ERR: OV"));
+    // Noise is not a fall: Vout 1.6 V over the setpoint, +-0.07 V, duty at 0.
+    vout(4.5f);
+    send("ON");
+    run(600);
+    int stayed = 0;
+    for (; enabled && stayed < 300; stayed++)
+    {
+        vout(stayed % 2 ? 6.67f : 6.53f);
+        run(1);
+    }
+    CHECK(!enabled && stayed < 100);
+    // A slow rise: the duty is at 0 long before Vout is 1 V over. 0.02 V a sample
+    // is 20 V/s. Then one that waits at 0.5 V over before it goes on.
+    for (float wait : {0.0f, 0.5f})
+    {
+        vout(5);
+        send("ON");
+        run(1000);
+        float v = 5;
+        for (; v < 5 + wait; v += 0.02f)
+        {
+            vout(v);
+            run(1);
+        }
+        run(500);
+        CHECK(enabled);
+        for (; enabled && v < 12; v += 0.02f)
+        {
+            vout(v);
+            run(1);
+        }
+        CHECK(!enabled && v < 7.5f);
+    }
+    // ON into a charged output, 10 mF at 9 V, is no fault: after that ERR: OV, at a
+    // lower setpoint and at a higher one, and in the first second after a reset.
+    for (const char *target : {"SETV 5", "SETV 1", "SETV 11"})
+        for (float from : {0.0f, 9.0f})
+        {
+            ovFrom = from; // 0 as after a reset
+            Serial.out.clear();
+            float v = 9;
+            vout(v);
+            send(target);
+            send("ON");
+            for (int i = 0; i < 3000 && v > 1; i++)
+            {
+                vout(v);
+                run(1);
+                v -= regulate && v > v_ramp ? v / 10000 : 0; // 1 kOhm on 10 mF
+                if (v < v_ramp)
+                    v = v_ramp;
+            }
+            CHECK(enabled && !printed("ERR"));
+            send("OFF");
+        }
+    // Nor is a setpoint that is lowered while the output is charged.
+    vout(9);
+    send("SETV 9");
+    send("ON");
+    run(100);
+    Serial.out.clear();
+    send("SETV 2");
+    for (float v = 9; v > 7; v -= 0.0009f)
+    {
+        vout(v + (hostMs % 2 ? 0.03f : 0)); // 2 counts of noise
+        run(1);
+    }
+    CHECK(enabled && duty == 0 && !printed("ERR"));
+    send("OFF");
+    vout(4.5f);
+    send("SETV 5");
     // Above 13 V a fall changes nothing.
     vout(4.5f);
     send("ON");

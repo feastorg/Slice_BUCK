@@ -92,8 +92,8 @@ float v_target  = 0.0f;   // requested
 float v_ramp    = 0.0f;   // slewed setpoint the loop follows
 float integ     = 0.0f;   // integrator, counts
 uint8_t ovHits  = 0;
-bool    ovOn    = false;  // over the setpoint since the stage last switched
-float   ovFrom  = 0.0f;   // Vout that a fall is measured from
+bool    ovOn    = false;  // over the setpoint, and not only discharging
+float   ovFrom  = 0.0f;   // Vout that a fall or a rise is measured from
 uint16_t uvHits = 0;
 uint8_t deadHits = 0;
 uint8_t busHits = 0;
@@ -221,10 +221,11 @@ void controlStep() {
 
   if (enabled) {
     // Over the slewed setpoint for that long, counted from when the stage was
-    // still switching. Once the loop has the duty at 0, a falling Vout is only
-    // the output capacitor discharging, not a fault; one that stays up is.
+    // still switching, or when Vout has risen that far with the duty at 0. Once
+    // the loop has the duty at 0, a falling Vout is only the output capacitor
+    // discharging, not a fault; one that stays up is.
     if (!regulate || v <= v_ramp + OV_MARGIN) ovOn = false;
-    else if (duty > 0) ovOn = true;
+    else if (duty > 0 || v > ovFrom + OV_MARGIN) ovOn = true;
     if (duty > 0) {
       ovFrom = v;
     } else if (v < ovFrom - OV_FALLING) {
@@ -351,7 +352,8 @@ void handleLine(String s, bool stale) {
     deadHits = 0;
     busHits = 0;
     tripped = false;
-    if (regulate) { v_ramp = readVout(); integ = duty; }
+    ovFrom = readVout();  // a charged output is no fault
+    if (regulate) { v_ramp = ovFrom; integ = duty; }
     Serial.println(F("OK: ON"));
     return;
   }
