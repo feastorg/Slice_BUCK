@@ -17,6 +17,14 @@ over serial and regulated by the Nano on A0.
 
 OUT+, pin 1, is the terminal toward the end of the board that carries the status LED (D1).
 
+**J2 is an output only.** Do not connect a battery or a second supply to it without a diode in
+series. Anything on J2 above the 12 V bus feeds the bus through L2 and Q1's body diode, also with
+the output off.
+
+**Put a fuse of 4 A or less in the OUT+ lead.** The board has none. If Q1 fails short, the full bus
+is on J2, and neither the firmware nor the e-stop can cut it. The next revision should have a fuse
+at the 12 V input.
+
 ## Ratings
 
 | | |
@@ -64,8 +72,12 @@ into a loaf.
 ## Status
 
 - Built: not yet built. The silkscreen title reads "G3 r1 12-2026".
+- **Do not power it with the present firmware**: `SET` must ramp the duty first. See
+  [What a duty step does](#what-a-duty-step-does).
 - Assembly: solder D1 after the JLC panel's rails are off and the edge is
-  sanded; a break-off tab sits partly in front of it.
+  sanded; a break-off tab sits partly in front of it. C5 and C9 are polarised: the long lead (+) goes
+  in the square pad, at the "+" mark, and the stripe (-) over the filled half of the circle. A
+  reversed one can burst. C5 is across the 12 V bus.
 - Tested: no bench records, and the firmware has not run on a board. The
   switch stage has a SPICE check and the e-stop handling host tests (see Use).
 
@@ -138,10 +150,10 @@ as little as 12 ms. In simulation, with a lost A0:
 
 | A0 lost | Load | What the load sees |
 | --- | --- | --- |
-| before `ON`, SETV 5 | none | up to 5.8 V |
-| before `ON`, SETV 1 | none | up to 5.8 V, over 1.1 V for 0.22 s |
-| while holding 5 V | none | up to 8.8 V, over 5.5 V for 55 ms |
-| while holding 5 V | 5 Ω | up to 7.7 V, over 5.5 V for 11 ms |
+| before `ON`, SETV 5 | none | up to 3.3 V |
+| before `ON`, SETV 1 | none | up to 3.3 V, over 1.1 V for 0.53 s |
+| while holding 5 V | none | up to 6.2 V, over 5.5 V for 56 ms |
+| while holding 5 V | 5 Ω | up to 7.6 V, over 5.5 V for 9 ms |
 
 A low setpoint is no protection: the excess is the same, and longer. Find the fault,
 and take the load off J2, before you send `ON` again. A bus of 9.8 V with 3 A drawn
@@ -151,7 +163,7 @@ does not trip the cut-off at any setpoint.
 setpoint and the setpoint, it lets the output go to the highest duty with no error:
 at SETV 5 that is 7.6 V into 5 Ω, and near 12 V with nothing connected. Below half,
 the load sees that until the 0.5 s are over. It is not a protection against a short or
-an overload either. `SET` does not regulate, so it has only the 13 V limit. A load that
+an overload either. `SET` does not regulate, so it has only the 13 V limit, and that acts after 50 ms. A load that
 12 V would destroy needs its own over-voltage protection.
 
 ### What a load step or a bus dip does
@@ -159,18 +171,32 @@ an overload either. `SET` does not regulate, so it has only the 13 V limit. A lo
 SETV corrects the output once a millisecond, so fast changes get through. In
 simulation at SETV 5:
 
-- **3 A switched on:** Vout falls to 0.2 V and is back at 95 % after 54 ms.
-- **3 A switched off, 50 Ω left:** a peak of 9.2 V, over 5.5 V for 6 ms. With nothing
-  left it is 10 V, for 63 ms, as only R9 discharges C9. The peak is the energy in L2
-  and the ringing of the output filter: no firmware stops it.
-- **The bus falls to 4 V and comes back within 1 ms:** a peak of 7.5 V with 3 A drawn,
-  10.6 V with nothing connected.
+- **3 A switched on:** Vout falls to 0.6 V and is back at 95 % after 54 ms.
+- **3 A switched off, 50 Ω left:** a peak of 7.0 V, over 5.5 V for 13 ms, then a dip to 4.3 V. At
+  SETV 3.3 the dip goes to 2.2 V and lasts 55 ms. With nothing left the peak is 7.9 V, over 5.5 V for
+  0.17 s, as only R9 discharges C9. The peak is the energy in L2 and the ringing of the output
+  filter: no firmware stops it.
+- **The bus falls to 4 V and comes back within 1 ms:** a peak of 8.3 V with 3 A drawn, 10.1 V with
+  nothing connected.
+
+C9 is 470 µF for the first of these: with 100 µF the peaks are 9.1 V and 9.9 V. After `OFF` or an
+e-stop with nothing connected, C9 takes about 1 s to fall from 12 V to 1 V.
 
 For a load that cannot take this, add capacitance at the load, or a clamp.
 
 To limit it, SETV caps the duty at what the setpoint needs from a 9.8 V bus with 3 A
 drawn. On a lower bus a heavy load can therefore get less than its setpoint. From
 SETV 8.3 up there is no cap.
+
+### What a duty step does
+
+The firmware applies `SET`, and `ON` after it, at once. A step from 0 to 100 % rings L2 and C9:
+20.5 V on J2 and 15 A in L2 in the SPICE check, where L2 does not saturate. L2 is rated 5.5 A, so on
+the board the current goes higher. A step from 50 to 100 % gives 15 V.
+
+The firmware must therefore ramp the open-loop duty upwards, by at most 5 counts of 511 per
+millisecond (100 ms for the full scale). The peak is then 12.1 V with no load, and L2 carries the
+load current plus about 0.3 A. SETV already ramps its setpoint.
 
 The switch stage has a SPICE check in `hardware/sim/`: run
 `python3 hardware/sim/check.py` from the repo root with `kicad-cli` and
