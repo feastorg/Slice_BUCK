@@ -7676,7 +7676,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "4.7uH Isat>=1.4A"
+		(property "Value" "4.7uH Isat>=3A"
 			(at 64.77 78.74 0)
 			(show_name no)
 			(do_not_autoplace no)

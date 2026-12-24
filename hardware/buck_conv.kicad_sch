@@ -2493,7 +2493,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Capacitor_THT:C_Radial_D8.0mm_H11.5mm_P3.50mm"
+		(property "Footprint" "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm"
 			(at 53.34 58.42 0)
 			(hide yes)
 			(show_name no)
@@ -4569,7 +4569,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100u 35V"
+		(property "Value" "470u 25V"
 			(at 154.94 83.82 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4580,7 +4580,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_THT:C_Radial_D8.0mm_H11.5mm_P3.50mm"
+		(property "Footprint" "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm"
 			(at 152.4 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -4613,7 +4613,7 @@
 				)
 			)
 		)
-		(property "MPN" "EEU-FC1V101"
+		(property "MPN" "EEU-FR1E471Y"
 			(at 152.4 82.55 0)
 			(hide yes)
 			(show_name no)

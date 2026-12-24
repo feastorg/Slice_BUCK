@@ -7,6 +7,7 @@ description: "Hardware and firmware revision history."
 
 ## Hardware
 
-### v0.1.0 (initial)
-- Initial schematic and PCB layout
-- Buck converter sub-circuit
+### G3 r1 (not built yet)
+
+- C5 and C9 have a polarity mark and a square + pad. Their footprint was a non-polar one.
+- C9 is 470 µF (EEU-FR1E471Y) instead of 100 µF, for a lower peak when a load is switched off.

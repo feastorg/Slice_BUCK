@@ -2478,6 +2478,120 @@
 		)
 	)
 	(symbol
+		(lib_id "Device:R")
+		(at 165.1 90.17 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "fa5d48f3-7633-5e14-a306-40c113875171")
+		(property "Reference" "R102"
+			(at 167.64 88.9 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "41m"
+			(at 167.64 91.44 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_2010_5025Metric"
+			(at 165.1 90.17 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 165.1 90.17 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 165.1 90.17 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Sim.Device" "R"
+			(at 165.1 90.17 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Sim.Pins" "1=+ 2=-"
+			(at 165.1 90.17 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Sim.Params" "r=41m"
+			(at 165.1 90.17 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "52834e0e-3ef1-5a41-a701-2da7048ed808")
+		)
+		(pin "2"
+			(uuid "39b59041-c617-5d92-a8d8-45d466451e5e")
+		)
+		(instances
+			(project "buck_stage"
+				(path "/a7d3c1e2-4b5f-4c6a-9e80-b0c4b0c4f001"
+					(reference "R102")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "Simulation_SPICE:VDC")
 		(at 30.48 60.96 0)
 		(unit 1)
@@ -5514,7 +5628,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100u 35V"
+		(property "Value" "470u 25V"
 			(at 167.64 83.82 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5580,7 +5694,7 @@
 				)
 			)
 		)
-		(property "Sim.Params" "c=100u"
+		(property "Sim.Params" "c=470u"
 			(at 165.1 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -5608,7 +5722,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 165.1 86.36 0)
+		(at 165.1 93.98 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -5618,7 +5732,7 @@
 		(dnp no)
 		(uuid "aba17dab-9ad6-41a3-b619-1959a16d84fa")
 		(property "Reference" "#PWR009"
-			(at 165.1 86.36 0)
+			(at 165.1 93.98 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5639,7 +5753,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 165.1 86.36 0)
+			(at 165.1 93.98 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5650,7 +5764,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 165.1 86.36 0)
+			(at 165.1 93.98 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5661,7 +5775,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 165.1 86.36 0)
+			(at 165.1 93.98 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7399,7 +7513,7 @@
 		)
 		(uuid "1b9824e5-bc83-4703-ac30-4ba0c8016b05")
 	)
-	(text "Slice_BUCK switch stage: SPICE test bench (hardware/sim/check.py).\nRefs and values mirror hardware/buck_conv.kicad_sch. Bench-only parts:\nV1 12 V bus (ideal), V2 + R201 the Nano D9 pin (0/5 V, ~25 ohm),\nR101 L2 winding resistance, R100 load (altered per case),\nV3 + R107/R108/C108: copies of R7/R8/C8 on an ideal 12 V for the A0 scale.\nGrounds: GND here is both GND and GNDPWR of the board.\nModels: models/generic.lib (generic, not vendor; see that file)."
+	(text "Slice_BUCK switch stage: SPICE test bench (hardware/sim/check.py).\nRefs and values mirror hardware/buck_conv.kicad_sch. Bench-only parts:\nV1 12 V bus (ideal), V2 + R201 the Nano D9 pin (0/5 V, ~25 ohm),\nR101 L2 winding resistance, R102 C9 series resistance, R100 load (altered per case),\nV3 + R107/R108/C108: copies of R7/R8/C8 on an ideal 12 V for the A0 scale.\nGrounds: GND here is both GND and GNDPWR of the board.\nModels: models/generic.lib (generic, not vendor; see that file)."
 		(exclude_from_sim no)
 		(at 30.48 104.14 0)
 		(effects
