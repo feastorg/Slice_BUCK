@@ -243,6 +243,8 @@ So a lower output than asked for can go unreported: read `est_vout` in STATUS. T
 while USB feeds the Nano. Its 5 V is then about 4.6 V, so `est_vout` reads about 9 % too high.
 The cut-offs above at SETV 3.3, 5 and 8 are then on the edge and may not come: the list is for a Nano
 at 5.0 V. At 4.6 V, 5 and 8 cut off after about 1 s and 3.3 did not, and at 4.5 V none did (simulated).
+So do not wait for `ERR: UV`: if `est_vout` stays well under the setpoint for more than a second,
+send `OFF` and check the 12 V before the next `ON`.
 With the cable out the Nano resets instead and the output goes off, as above. I calculated that
 and did not simulate it.
 
