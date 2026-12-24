@@ -1,5 +1,5 @@
 // The e-stop on D2: LOW holds the output off, and only HIGH and a new ON
-// bring it back. Also the over-voltage cut-off, the serial commands and the
+// bring it back. Also the over- and under-voltage cut-offs, the serial commands and the
 // watchdog.
 #include <Arduino.h>
 #include "check.h"
@@ -164,6 +164,7 @@ int main()
     send("OFF");
     send("SET 255");
     send("SETV 5");
+    vout(4.5f);
     send("ON");
     run(1100); // the setpoint has ramped to 5 V, and the loop is wound up
     CHECK(v_ramp == 5.0f && duty == PWM_TOP);
@@ -194,6 +195,52 @@ int main()
     CHECK(regulate);
     run(30);
     CHECK(driving() && duty < 20);
+
+    // Vout under half the setpoint at full duty, for 500 samples in a row, cuts
+    // the output off: A0 has lost it, and the stage may be at 12 V.
+    send("OFF");
+    vout(0);
+    send("SETV 12");
+    send("ON");
+    for (int i = 0; i < 1000 && duty < PWM_TOP; i++)
+        run(1);
+    CHECK(duty == PWM_TOP);
+    vout(6.5f); // the setpoint ramps up to 12 V
+    run(3000);
+    CHECK(v_ramp == 12.0f && duty == PWM_TOP && driving()); // a low bus is not a fault
+    Serial.out.clear();
+    vout(5.9f);
+    run(499);
+    CHECK(driving());
+    vout(6.1f);
+    run(1);
+    vout(5.9f);
+    run(499);
+    CHECK(driving());
+    CHECK(!printed("ERR"));
+    run(1);
+    CHECK(!driving());
+    CHECK(printed("ERR: UV vout:5.8"));
+    run(1);
+    CHECK(ledAmber());
+    run(1000);
+    CHECK(!driving());
+    // ON regulates again, with a new count, and a dead A0 cuts it off again.
+    vout(0);
+    send("ON");
+    CHECK(regulate);
+    run(600);
+    CHECK(driving() && duty == PWM_TOP);
+    run(400);
+    CHECK(!driving());
+    // Not in SET mode, which does not regulate.
+    send("SET 255");
+    send("ON");
+    run(2000);
+    CHECK(driving() && duty == PWM_TOP);
+    send("OFF");
+    send("SETV 5");
+    send("ON");
 
     // In SET mode only the 13 V limit applies, and ON restores the duty.
     send("SET 128");

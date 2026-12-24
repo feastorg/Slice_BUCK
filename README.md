@@ -121,6 +121,14 @@ setpoint while the stage is still switching, for 50 ms, the output turns off and
 the sketch prints `ERR: OV`. The status LED is amber until `ON` restarts it. The
 mode and setpoint stay, so after a trip under SETV, `ON` regulates again.
 
+Under-voltage cut-off: if Vout reads under half the SETV setpoint at 100 % duty
+for 0.5 s, the output turns off the same way, with `ERR: UV`. The causes are an
+A0 that has lost Vout (R7 open, R8 shorted), or no 12 V. **With a lost A0 the load
+sees up to 12 V until the cut-off**, 0.5 to 0.8 s in simulation. Find the fault, and
+take the load off J2, before you send `ON` again. A bus of 9.8 V with 3 A drawn does
+not trip the cut-off at any setpoint. It is not a protection against a short or an
+overload. `SET` does not regulate, so it has only the 13 V limit.
+
 The switch stage has a SPICE check in `hardware/sim/`: run
 `python3 hardware/sim/check.py` from the repo root with `kicad-cli` and
 `ngspice` on PATH.
