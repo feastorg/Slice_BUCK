@@ -87,10 +87,10 @@ the SETV setpoint, the SET duty and the `SETTOP` calibration. The sketch says so
 on serial: a line that starts `Buck ready.` means that it has just started. Send
 `SETTOP`, the setpoint and `ON` again after one. The line also names what reset the
 Nano, such as `Reset: watchdog.`, but optiboot hides that from the sketch, and it
-then says `unknown`. Recovery works with the "New Bootloader" (optiboot) and with
-no bootloader. With the old one (ATmegaBOOT) the Nano may keep resetting before it
-reaches the sketch, until its power is cycled: I read that in the bootloader's
-source and have not tested it.
+then usually says `unknown`. Recovery works with the "New Bootloader" (optiboot)
+and with no bootloader. With the old one (ATmegaBOOT) the Nano may keep resetting
+before it reaches the sketch, until its power is cycled: I read that in the
+bootloader's source and have not tested it.
 
 Serial at 115200 baud, one command per line. Wait for each reply before the next
 command, otherwise bytes are lost: the receive buffer holds 63, and the sketch
@@ -101,8 +101,9 @@ an `OFF`, and what is left can join up into a setpoint that was never sent. The
 status LED is amber until `ON`, and the mode and setpoint stay.
 
 So do not paste a long list of commands: replies are longer than most commands, so
-the sketch falls behind, and the paste either loses its tail or cuts the output
-off. Ten short lines at once went through in simulation; twenty did not.
+the sketch falls behind and the paste cuts the output off. Twenty short lines at
+once did that in simulation. Even ten can, when they arrive around the
+once-a-second STATUS line.
 
 A line over 80 characters is refused. A number that is malformed or out of range
 answers `ERR` and changes nothing.
