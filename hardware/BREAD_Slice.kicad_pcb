@@ -10717,7 +10717,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "22u 16V X5R"
+		(property "Value" "22u 25V X5R"
 			(at 0 -1.85 0)
 			(layer "B.Fab")
 			(uuid "f0c236e3-cfe1-4af4-8050-4c664287d5b0")
@@ -11317,7 +11317,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "22u 16V X5R"
+		(property "Value" "22u 25V X5R"
 			(at 0 -1.85 0)
 			(layer "B.Fab")
 			(uuid "15d37c7c-2d6b-4eb7-a630-72088728eb74")
@@ -12465,6 +12465,30 @@
 		)
 		(layer "Edge.Cuts")
 		(uuid "4260f0a8-ef1b-41f3-bf98-9e2ac46a984a")
+	)
+	(gr_text "OUT+"
+		(at 184.1 60.85 0)
+		(layer "F.SilkS")
+		(uuid "3a0f8257-3a90-5a5e-afc2-7848bc528228")
+		(effects
+			(font
+				(size 0.9 0.9)
+				(thickness 0.15)
+			)
+			(justify right)
+		)
+	)
+	(gr_text "GND"
+		(at 184.1 57.35 0)
+		(layer "F.SilkS")
+		(uuid "7c6eba33-2378-524f-a87a-1d4c570662d5")
+		(effects
+			(font
+				(size 0.9 0.9)
+				(thickness 0.15)
+			)
+			(justify right)
+		)
 	)
 	(gr_text "${SOURCE_STAMP}"
 		(at 157.6 42.5 0)

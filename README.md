@@ -13,10 +13,9 @@ over serial and regulated by the Nano on A0.
 
 | Ref | Label on the board | What it carries |
 | --- | --- | --- |
-| J2 | none (2-pin terminal, 3.5 mm) | Output: pin 1 Vout (+), pin 2 GNDPWR (-) |
+| J2 | OUT+ / GND | Output (2-pin terminal, 3.5 mm): pin 1 Vout (+), pin 2 GNDPWR (-) |
 
-The silkscreen does not mark J2's polarity. Pin 1, Vout, is the terminal
-toward the end of the board that carries the status LED (D1).
+OUT+, pin 1, is the terminal toward the end of the board that carries the status LED (D1).
 
 ## Ratings
 
