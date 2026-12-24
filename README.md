@@ -90,9 +90,15 @@ on serial: a line that starts `Buck ready.` means that it has just started. Send
 running after the reset, so the Nano keeps resetting. I read that in the
 bootloaders' sources and have not tested it.
 
-Serial at 115200 baud, one command per line. The sketch takes one line
-per loop pass, and none while it prints STATUS, so wait for each reply before
-the next command. A number that is malformed or out of range answers `ERR` and
+Serial at 115200 baud, one command per line. Wait for each reply before the next
+command, otherwise bytes are lost: the receive buffer holds 63, and the sketch
+takes no command while it prints. When the buffer has been full, the sketch turns
+the output off, prints `ERR: OVERRUN`, and drops everything it receives until the
+line has been idle for 100 ms. It does that because the lost bytes may have been
+an `OFF`, and what is left can join up into a setpoint that was never sent. The
+status LED is amber until `ON`, and the mode and setpoint stay.
+
+A line over 80 characters is refused. A number that is malformed or out of range answers `ERR` and
 changes nothing.
 
 | Command | Does |

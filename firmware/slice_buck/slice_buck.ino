@@ -57,7 +57,7 @@ float v_target  = 0.0f;   // requested
 float v_ramp    = 0.0f;   // slewed setpoint the loop follows
 float integ     = 0.0f;   // integrator, counts
 uint8_t ovHits  = 0;
-bool  ovTripped = false;  // over-voltage cut-off, until ON
+bool  tripped = false;    // over-voltage or lost input, until ON
 
 // Timing
 const unsigned long CTRL_MS  = 1;
@@ -171,7 +171,7 @@ void controlStep() {
     ovHits = ov ? (ovHits < 255 ? ovHits + 1 : 255) : 0;
     if (ovHits >= OV_COUNT) {
       ovHits = 0;
-      ovTripped = true;
+      tripped = true;
       shutdownOutput(F("OV"), v);
       return;
     }
@@ -251,7 +251,7 @@ void handleLine(String s) {
     if (estop.asserted()) { Serial.println(F("ERR: ESTOP")); return; }
     enabled = true;
     ovHits = 0;
-    ovTripped = false;
+    tripped = false;
     if (regulate) { v_ramp = readVout(); integ = duty; }
     else applyDuty(openDuty);
     Serial.println(F("OK: ON"));
@@ -301,16 +301,51 @@ void handleLine(String s) {
   Serial.println(HELP);
 }
 
+//---------------- Serial input ----------------
+const uint8_t LINE_MAX_CHARS = 80;
+const unsigned long RX_IDLE_MS = 100;
+String rxLine;             // the line in hand
+bool rxTooLong = false;
+bool rxOverrun = false;    // dropping input until the line is idle
+unsigned long t_lastRx = 0;
+
+// A full receive buffer may have lost bytes, and what is left can join up
+// into a command that was never sent, such as a higher SETV. So nothing
+// from before the line has been idle for RX_IDLE_MS is used. The lost
+// bytes may have been an OFF, or a lower setpoint, so the output goes off.
+// The core gives no sign of a loss, but the buffer stays full until it is
+// read, so this runs every pass, whatever else holds commands back.
+void pollOverrun() {
+  if (!rxOverrun) {
+    if (Serial.available() < SERIAL_RX_BUFFER_SIZE - 1) return;
+    rxOverrun = true;
+    rxLine = "";
+    rxTooLong = false;
+    tripped = true;
+    shutdownOutput(F("OVERRUN"), readVout());
+    t_lastRx = millis();
+  }
+  while (Serial.available()) {
+    Serial.read();
+    t_lastRx = millis();
+  }
+  if (millis() - t_lastRx >= RX_IDLE_MS) rxOverrun = false;
+}
+
 // At most one line per loop pass, so a flood of commands cannot hold off the
 // e-stop or the control step.
 void pollSerial() {
-  static String buf;
   while (Serial.available()) {
     char c = (char)Serial.read();
-    if (c == '\n' || c == '\r') {
-      if (buf.length()) { handleLine(buf); buf = ""; return; }
-    } else {
-      if (buf.length() < 80) buf += c; // avoid runaway
+    if (c != '\n' && c != '\r') {
+      if (rxLine.length() < LINE_MAX_CHARS) rxLine += c;
+      else rxTooLong = true;
+    } else if (rxLine.length()) {
+      if (rxTooLong) Serial.println(F("ERR: line too long"));
+      else handleLine(rxLine);
+      rxLine = "";
+      rxTooLong = false;
+      return;
     }
   }
 }
@@ -341,12 +376,14 @@ void setup() {
 void loop() {
   wdt_reset();
   onEstop(estop.poll(millis()));
-  statusLed.set(bsc::StatusLed::stateFor(estop.asserted(), ovTripped));
+  statusLed.set(bsc::StatusLed::stateFor(estop.asserted(), tripped));
+
+  pollOverrun();
 
   // commands wait until STATUS is out and the TX buffer is empty, so a
   // reply never lands inside a STATUS line, and one of up to 63 bytes
   // never waits for room
-  if (!statusBusy() && Serial.availableForWrite() == SERIAL_TX_BUFFER_SIZE - 1)
+  if (!rxOverrun && !statusBusy() && Serial.availableForWrite() == SERIAL_TX_BUFFER_SIZE - 1)
     pollSerial();
 
   unsigned long now = millis();
