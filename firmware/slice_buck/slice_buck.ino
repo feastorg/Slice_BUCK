@@ -351,7 +351,21 @@ void pollSerial() {
 }
 
 //---------------- Arduino ----------------
+// What reset the Nano, from the flags in MCUSR. optiboot clears them before the
+// sketch starts, so behind it this is always "unknown".
+const __FlashStringHelper *resetCause(uint8_t flags) {
+  if (flags & _BV(WDRF)) return F("watchdog");
+  if (flags & _BV(PORF)) return F("power-on");
+  if (flags & _BV(BORF)) return F("brown-out");
+  if (flags & _BV(EXTRF)) return F("reset pin");
+  return F("unknown");
+}
+
 void setup() {
+  // The flag of a watchdog reset keeps the watchdog on, at 16 ms, whatever
+  // wdt_disable() does. Without a bootloader nothing else clears it.
+  const uint8_t resetFlags = MCUSR;
+  MCUSR = 0;
   wdt_disable();
   pwmInit();               // Q1 stays off
   estop.begin();
@@ -364,7 +378,9 @@ void setup() {
   // on a line of its own even if a reset cut one short, and with what a
   // reset loses, so a controller can tell that one happened
   Serial.println();
-  Serial.print(F("Buck ready. Output off, SET 0, SETTOP "));
+  Serial.print(F("Buck ready. Reset: "));
+  Serial.print(resetCause(resetFlags));
+  Serial.print(F(". Output off, SET 0, SETTOP "));
   Serial.print(R_TOP_OHM, 0);
   Serial.print(F(". "));
   Serial.println(HELP);
