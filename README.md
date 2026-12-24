@@ -153,10 +153,17 @@ when Vout rises slowly. Then turning the output off does not bring Vout down: sw
 Once the duty is at 0, each 0.1 V that Vout falls starts the count again. So an output that
 only discharges, after a load has been switched off or the setpoint lowered, normally does
 not trip it. The status LED is amber until `ON` restarts it. The mode and setpoint stay, so
-after a trip under SETV, `ON` regulates again. **`ON` takes the voltage it finds on J2 for a
-charged output:** if the fault is still there, no `ERR: OV` comes, not even the
-first one after a reset or power-up. Check `est_vout` before and after `ON`: with nothing
-wrong it falls to the setpoint.
+after a trip under SETV, `ON` regulates again.
+
+**A fault that is already there at `ON`,** also at the first one after a power-up, is
+reported after about 5 s: `ON` first takes the voltage on J2 for a charged output, which
+falls by 0.1 V within that time as R9 discharges it. Each `ON` starts the 5 s again. Until then the status LED is green, so
+check `est_vout`: with nothing wrong it falls to the setpoint. Two limits:
+
+- With more than 50 mF on J2 the discharge is slower, and `ERR: OV` can come without a
+  fault. Discharge it, or set `SETV` near its voltage.
+- A fault that holds J2 less than 1 V above the setpoint, or any under `SET`, is not seen
+  below 13 V.
 
 Under-voltage cut-off: the output turns off the same way, with `ERR: UV`, when Vout
 reads

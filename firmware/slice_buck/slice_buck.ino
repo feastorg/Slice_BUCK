@@ -54,6 +54,9 @@ const float OV_MARGIN    = 1.0f;    // cut off if Vout > setpoint + this
 const float OV_ABS       = 13.0f;   // or above this in any mode
 const float OV_FALLING   = 0.1f;    // with duty 0, Vout falling this far is no fault
 const uint8_t OV_COUNT   = 50;      // consecutive 1 ms samples
+// Or this long over the setpoint without such a fall: a fault that was there at
+// ON. R9 takes 0.1 V off 50 mF in 4.8 s at 1 V, and faster above that.
+const uint16_t OV_HELD   = 5000;    // consecutive 1 ms samples
 // Cut off if Vout reads under this part of the setpoint at full duty: A0
 // has lost Vout (R7 open, R8 shorted), or the 12 V is missing or low. On a 4 V
 // bus with 3 A drawn Vout is 46 to 51 % of the setpoint, and a Nano on USB
@@ -92,6 +95,7 @@ float v_target  = 0.0f;   // requested
 float v_ramp    = 0.0f;   // slewed setpoint the loop follows
 float integ     = 0.0f;   // integrator, counts
 uint8_t ovHits  = 0;
+uint16_t ovHeld = 0;
 bool    ovOn    = false;  // over the setpoint, and not only discharging
 float   ovFrom  = 0.0f;   // Vout that a fall or a rise is measured from
 uint16_t uvHits = 0;
@@ -224,12 +228,18 @@ void controlStep() {
     // still switching, or when Vout has risen that far with the duty at 0. Once
     // the loop has the duty at 0, a falling Vout is only the output capacitor
     // discharging, not a fault; one that stays up is.
-    if (!regulate || v <= v_ramp + OV_MARGIN) ovOn = false;
-    else if (duty > 0 || v > ovFrom + OV_MARGIN) ovOn = true;
+    // ON takes what it finds for a charged output, which falls in time too.
+    if (!regulate || v <= v_ramp + OV_MARGIN) {
+      ovOn = false;
+      ovHeld = 0;
+    } else if (duty > 0 || v > ovFrom + OV_MARGIN || ++ovHeld >= OV_HELD) {
+      ovOn = true;
+    }
     if (duty > 0) {
       ovFrom = v;
     } else if (v < ovFrom - OV_FALLING) {
       ovFrom = v;
+      ovHeld = 0;
       if (v <= OV_ABS) ovHits = 0;
     }
     bool ov = v > OV_ABS || ovOn;
@@ -352,7 +362,7 @@ void handleLine(String s, bool stale) {
     deadHits = 0;
     busHits = 0;
     tripped = false;
-    ovFrom = readVout();  // a charged output is no fault
+    ovFrom = readVout();  // perhaps a charged output
     if (regulate) { v_ramp = ovFrom; integ = duty; }
     Serial.println(F("OK: ON"));
     return;
