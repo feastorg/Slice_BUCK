@@ -129,11 +129,13 @@ away from the board and from anything that melts. Set the limit to 3 A or a litt
 `SETTOP` with your value from step 10. **Before you move a resistor or close the switch:** `OFF`, open the
 stop lead, and see J2 at 0 V. Close the stop lead before `ON`.
 
-**If you have an electronic load** (3 A, 30 W or more), it replaces the resistors, the plate and the switch:
-OUT+, 4 A fuse, load, GND. Set it to constant current, and to 0 A before every `ON`. In step 17 set 1, 2 and
-3 A. In step 18 set 3 A at both voltages, with nothing to rewire. In step 19 keep the 47 Ω on J2 and switch
-the load off at its button: the peak can be lower than with the switch, as the load may take longer to go
-off.
+**If you have an electronic load** (constant current, 3 A, 40 W or more), it replaces the resistors, the
+plate and the switch. Connect it with everything switched off: its plus to OUT+ through the 4 A fuse, its
+minus to GND. **Before every `ON`, and after every stop, `OFF` or `ERR`, set it to 0 A:** at 0 V it acts
+like a short, and J2 would not come up. After `ON` wait until J2 is steady, then raise the current slowly,
+over a second or more. Step 17: 1, 2 and 3 A. Step 18: 3 A at both voltages, with nothing to rewire; go to 0
+A before `SETV 10`. Step 19: with the 47 Ω on J2, raise it to 3 A, then switch the load off at its button.
+The peak can be lower than with the switch, as the load may take longer to go off.
 
 17. Close the switch. `SETV 5`, `ON`, with one 5 Ω, then two, then three side by side: 1, 2 and 3 A, a
     minute each. J2 stays within 0.15 V of 5 V, +12V above 11.5 V. The supply shows about 0.5, 1.0 and 1.5 A
