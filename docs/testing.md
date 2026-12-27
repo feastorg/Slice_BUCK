@@ -18,7 +18,7 @@ repeat it before you go on. Simulation and host tests: [README](../README.md#use
 - **What can hurt:** nothing protects against reversed polarity, and C5 can then burst. Nothing limits the
   output current, and the board has no fuse: a short on J2 is not a test. Take rings and watches off. L2,
   Q1, D2 and the loads get hot. Wear safety glasses. **With USB in, the output can come back by itself when
-  a lost 12 V returns:** always up to `SET 33`, and at any setting before `ERR: UV` has come.
+  a lost 12 V returns,** and J2 can jump, as long as neither `ERR: BUS` nor `ERR: UV` has come.
 - **"Switch off"** means: send `OFF`, take the USB cable out, switch the 12 V off, and wait until C5 reads
   under 1 V. That can take a minute.
 - **If something smokes, gets hot, or J2 does not fall: the 12 V first, at the supply's output switch, then
@@ -65,7 +65,8 @@ touch it. Use the output switch, not a live plug. J2 empty.
 ## USB and 12 V together
 
 5. Switch off and put the Nano in, its USB socket over the word "USB". No stop lead, no Loaf, limit 0.5 A.
-   USB in, 12 V off: +5V reads 4.3 to 4.9 V (calculated). The LED is red after a second.
+   USB in, 12 V off: +5V reads 4.3 to 4.9 V (calculated). Write it down: `ERR: BUS` in step 15 needs it at
+   least 0.15 V below the +5V of step 3. The LED is red after a second.
    - +5V outside 4 to 5.3 V: USB out, back to step 2. LED dark: check D1.
    - **USB must not reach the 12 V.** J2 empty. USB out, and take both 12 V wires off at the supply: they
      stay in J1. Clip the stop lead's 1 kΩ, closed, between their free ends. USB in, wait 2 s, at room
@@ -119,10 +120,13 @@ fault is found: U2 and Q6 first, and if it only comes back after the 12 V was aw
     the stop lead: J2 falls to 0 V. Close it: J2 stays there. If J2 falls when the cable comes out, the Nano
     has reset. That is safe: write it down and go on.
 15. **The 12 V fails.** Switch off and take the 47 Ω off. Switch on, `SETV 5`, `ON`, wait 3 s. Switch only
-    the 12 V off, USB stays in: J2 falls, and `ERR: UV` comes within 5 s (about 1.5 s calculated). While J2
-    still falls, wait: the supply's own capacitors can make it longer. Only then switch it on again: J2
-    stays at 0 V. If J2 stays at 3.5 V or more without `ERR: UV`: send `OFF` before the 12 V comes back, or
-    J2 can jump to over 10 V. Then repeat the D4 test of step 5.
+    the 12 V off, USB stays in, and watch +12V: `ERR: BUS` comes when it has fallen to 6.1 to 7.4 V, with
+    C5 alone after about 0.05 s (simulated), later if the supply has capacitors of its own. J2 falls to 0
+    V and the LED is amber. Switch the 12 V on again and wait 10 s: **J2 stays at 0 V** until you send
+    `ON`. Then the same with `SETV 3.3`, `SETV 8` and `SET 128`. At the end repeat the D4 test of step 5.
+    - `ERR: UV` in place of `ERR: BUS`: the sketch did not see +5V fall. Compare +5V with the 12 V on and
+      off: under 0.15 V of difference is too little (step 5).
+    - Neither has come: send `OFF` before the 12 V comes back, or J2 can jump to over 10 V.
 16. **On a Loaf** with its e-stop wired, no other Slice in it, and J2 empty. Switch off, and take the supply
     wires and the stop lead off. JP1 is open. Seat the Slice with the Loaf off and its stop pressed. Loaf
     on: LED red, J2 at 0 V. Release the stop: LED green, J2 at 0 V. USB in, `SETV 5`, `ON`, press the stop:
@@ -150,12 +154,12 @@ The peak can be lower than with the switch, as the load may take longer to go of
 17. Close the switch. `SETV 5`, `ON`, with one 5 Ω, then two, then three side by side: 1, 2 and 3 A, a
     minute each. J2 stays within 0.15 V of 5 V, +12V above 11.5 V. The supply shows about 0.5, 1.0 and 1.5 A
     (calculated), or a resistor has no contact. At 3 A open the stop lead: J2 falls to 0 V, and stays there
-    when you close it. `ERR: UV`, or +12V too low: look for thin wires and the supply's limit.
+    when you close it. `ERR: UV`, `ERR: BUS`, or +12V too low: look for thin wires and the supply's limit.
 18. **Heat.** First 3 A at `SETV 5`, three side by side, for 30 minutes or until nothing rises by more than
     1 °C in 5 minutes. Then `OFF`, let the plate cool, and rewire: two 5 Ω in series, the third beside that
     pair. **Three side by side at 10 V would take 6 A.** Only then `SETV 10`, `ON`, 3 A for the same time:
     the supply shows about 2.7 A (calculated). If it reaches its limit, J2 and +12V sag, with or without
-    `ERR: UV`: `OFF`, and use `SETV 9`, about 2.2 A. The third takes 20 W, and the plate burns fingers. Stay
+    an `ERR`: `OFF`, and use `SETV 9`, about 2.2 A. The third takes 20 W, and the plate burns fingers. Stay
     beside it the whole time. **`OFF` at 100 °C on L2, Q1 or D2.** That is my limit: L2 is made for 105 °C,
     Q1's and D2's chips for 150 °C. D2 loses about 1 W at most, at 3 A and `SETV 5`, which makes its chip
     some 10 °C hotter than its band (calculated), so 100 °C suits it too. L2 should rise by about 15 °C
@@ -177,7 +181,9 @@ that dips under load, or running unattended: the watchdog has not been tested on
 | --- | --- | --- | --- |
 | Board number, sketch commit, instruments | | | |
 | 3: +5V comes, reads, goes | 7.1 to 8.1 V, 4.95 to 5.10 V, 6.1 to 7.4 V | | |
+| 5: +5V on USB alone | 4.3 to 4.9 V | | |
 | 5: the 12 V wires on USB alone, 1 kΩ | under 0.5 V | | |
+| 15: +12V when `ERR: BUS` comes | 6.1 to 7.4 V | | |
 | 6: peak on +5V | under 5.5 V | | |
 | 9: J2 at `SETV` 2, 5, 10 | 1.9 to 2.1, 4.85 to 5.2, 9.7 to 10.4 V | | |
 | 10: `SETTOP` | 19000 to 21200 | | |

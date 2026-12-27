@@ -4,7 +4,7 @@
 // through a 20.0k / 10.0k divider (A0 = Vout / 3).
 // D9 high = Q1 on. D9 low or floating = Q1 off.
 // Serial control; SETV regulates Vout on A0 (PI loop, slew limit,
-// over- and under-voltage cut-off). Timer0 (millis) is untouched.
+// over- and under-voltage cut-off, bus cut-off). Timer0 (millis) is untouched.
 // The bus e-stop on D2 (LOW = stop) turns the output off; it takes
 // the line HIGH again and a new ON to restart.
 // A hardware watchdog resets the Nano if the loop hangs: D9 floats, so
@@ -90,6 +90,15 @@ uint16_t dutyMax = PWM_TOP;         // this ceiling, as last applied
 // of 3 A never read that low in simulation.
 const float BUS_PART     = 0.9f;
 const uint8_t BUS_COUNT  = 3;       // consecutive 1 ms samples
+// The bus itself is on no pin. But the 5 V buck (U1) stops when the bus is under 6.1 to
+// 7.4 V, and +5V then falls to what USB gives through the Nano's diode. The Nano's own
+// reference (1.1 V), read against +5V, sees that: its reading goes up by 6 counts of
+// about 225 when +5V falls by 2.6 %.
+const uint8_t RAIL_RISE  = 6;       // counts over railRef
+const uint8_t RAIL_COUNT = 2;       // consecutive 1 ms samples
+const uint16_t RAIL_SLOW = 1000;    // railRef moves by 1 count in so many ms
+uint16_t railRef = 0;     // the reading with the bus on
+uint8_t railHits = 0;
 bool  regulate  = false;
 float v_target  = 0.0f;   // requested
 float v_ramp    = 0.0f;   // slewed setpoint the loop follows
@@ -182,6 +191,38 @@ float readVout() {
   return estimateVout(adcToVolts(analogRead(PIN_FB)));
 }
 
+// One conversion against +5V, of a channel that analogRead() does not take.
+uint16_t convert(uint8_t mux) {
+  ADMUX = _BV(REFS0) | mux;
+  ADCSRA |= _BV(ADSC);
+  while (ADCSRA & _BV(ADSC)) {}
+  return ADC;
+}
+
+// GND first, so that what A0 left in the sampling capacitor does not count. The first
+// reading of the reference may be wrong (ATmega328P data sheet, 24.4).
+uint16_t readRail() {
+  convert(0x0F);
+  convert(0x0E);
+  return convert(0x0E);
+}
+
+// True if +5V has just fallen: the bus is gone or low.
+// railRef follows the middle of the readings slowly, and a clear rise of +5V at once.
+bool railFell() {
+  static uint16_t slow = 0;
+  const uint16_t rail = readRail();
+  if (rail < railRef + RAIL_RISE) railHits = 0;
+  else if (railHits < RAIL_COUNT) railHits++;
+  if (rail + RAIL_RISE <= railRef) railRef--;
+  if (++slow >= RAIL_SLOW) {
+    slow = 0;
+    if (rail > railRef) railRef++;
+    else if (rail < railRef) railRef--;
+  }
+  return railHits >= RAIL_COUNT;
+}
+
 // Turns the output off as OFF does: the mode and setpoint stay, and nothing
 // restarts until ON.
 void shutdownOutput(const __FlashStringHelper *why, float v) {
@@ -218,11 +259,17 @@ void onEstop(bsc::EStop::Event e) {
   else if (e == bsc::EStop::Released) markStale();
 }
 
-// 1 ms control step: over-voltage check always; under-voltage check and PI
-// loop under SETV
+// 1 ms control step: bus and over-voltage checks always; under-voltage check and
+// PI loop under SETV
 void controlStep() {
+  const bool noBus = railFell();
   float v = readVout();
 
+  if (enabled && noBus) {
+    tripped = true;
+    shutdownOutput(F("BUS"), v);
+    return;
+  }
   if (enabled) {
     // Over the slewed setpoint for that long, counted from when the stage was
     // still switching, or when Vout has risen that far with the duty at 0. Once
@@ -533,6 +580,7 @@ void setup() {
   // sampled through the boot second, so a line held LOW at power-up is
   // asserted before loop() runs
   bsc::bootWait(estop, 1000, onEstop);
+  railRef = readRail();
   // on a line of its own even if a reset cut one short, and with what a
   // reset loses, so a controller can tell that one happened
   Serial.println();
@@ -542,8 +590,7 @@ void setup() {
   Serial.print(R_TOP_OHM, 0);
   Serial.print(F(". "));
   Serial.println(HELP);
-  // the longest loop pass is 11.4 ms in simulation: a stop that finishes a
-  // STATUS line
+  // the longest loop pass is about 12 ms: a stop that finishes a STATUS line
   wdt_enable(WDTO_250MS);
 }
 

@@ -32,3 +32,6 @@ cannot turn on, whatever D9 does.
 The firmware reads J2 through R7 and R8 on A0 once a millisecond and sets the duty. The hardware has
 no loop and no current limit of its own. Faults and load steps faster than a millisecond are held by
 L2 and C9 alone.
+
+The bus is on no pin of the Nano. The firmware sees that it has gone from +5V: when the bus falls under about
+6.7 V, U1 stops, and +5V falls to what USB gives. It reads that against the Nano's own 1.1 V reference.

@@ -5,6 +5,12 @@ description: "Hardware and firmware revision history."
 
 # Changelog
 
+## Firmware
+
+### Unreleased
+- `ERR: BUS`: the output goes off when the 12 V falls under about 6.7 V, and stays off until `ON`. Before, it
+  came back by itself with the bus at low settings, and could jump to 18 V.
+
 ## Hardware
 
 ### G3 r1 (not built yet)
