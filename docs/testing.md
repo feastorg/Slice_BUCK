@@ -9,10 +9,11 @@ The board is not built, so nothing has been measured. If a step fails, switch of
 repeat it before you go on. Simulation and host tests: [README](../README.md#use).
 
 - **You need** a Nano with the sketch of `firmware/slice_buck`, which has not run on a board yet (load it
-  with the Nano on the desk; if the upload fails, see Watchdog in the README); a bench supply for 12 V and 5
-  A with a current limit and an output switch; a meter; an oscilloscope; 1 kΩ on two clip leads with a
-  switch, the **stop lead**; 47 Ω, 5 W or more; and for the last section an electronic load for 3 A and a 4
-  A fuse.
+  with the Nano on the desk; if the upload fails, see Watchdog in the README); a bench supply for 12 V and
+  5 A with a current limit and an output switch; a meter; an oscilloscope; 1 kΩ on two clip leads with a
+  switch, the **stop lead**; 47 Ω, 5 W or more; and for the last section three 5 Ω resistors of 50 W in
+  aluminium cases, screwed to one aluminium plate of about 200 × 200 mm, a switch for 5 A DC, and a 4 A
+  fuse.
 - **What can hurt:** nothing protects against reversed polarity, and C5 can then burst. Nothing limits the
   output current, and the board has no fuse: a short on J2 is not a test. Take rings and watches off. L2,
   Q1, D2 and the loads get hot. Wear safety glasses.
@@ -122,21 +123,25 @@ fault is found: U2 and Q6 first, and if it only comes back after the 12 V was aw
 Loaf off, the Slice back on the bench, everything switched off. Plus to J1 pins 2 **and** 9, minus to pins
 1, 5 **and** 10, as each contact is rated 3 A. Use wires for 3 A, and check the polarity at their ends with
 the meter again. Switch on the first time with the limit at 0.5 A: +5V reads 4.95 to 5.10 V. Switch off
-again. The stop lead goes on, and the electronic load goes to J2: its plus to OUT+ through the 4 A fuse, its
-minus to GND, set to constant current and 0 A. Set the limit to 5 A, switch on, and send `SETTOP` with your
-value from step 10.
+again. The stop lead goes on. The load goes to J2: OUT+, 4 A fuse, switch, resistors, GND, with the plate
+away from the board and from anything that melts. Set the limit to 5 A, switch on, and send `SETTOP` with
+your value from step 10. **Before you move a resistor or close the switch:** `OFF`, open the stop lead, and
+see J2 at 0 V. Close the stop lead before `ON`.
 
-17. `SETV 5`, `ON`, then slowly 1 A, 2 A and 3 A, a minute each. J2 stays within 0.15 V of 5 V, +12V above
-    11.5 V. At 3 A open the stop lead: J2 falls to 0 V, and stays there when you close it. Load to 0 A
-    before the next `ON`. `ERR: UV`, or +12V too low: look for thin wires and the supply's limit.
+17. `SETV 5`, `ON`, with one 5 Ω, then two, then three side by side: 1, 2 and 3 A, a minute each. J2 stays
+    within 0.15 V of 5 V, +12V above 11.5 V. The supply shows about 0.5, 1.0 and 1.5 A (calculated), or a
+    resistor has no contact. At 3 A open the stop lead: J2 falls to 0 V, and stays there when you close it.
+    `ERR: UV`, or +12V too low: look for thin wires and the supply's limit.
 18. **Heat.** 3 A at `SETV 5`, then at `SETV 10`, each for 30 minutes, or until nothing rises by more than
-    1 °C in 5 minutes. Stay beside it the whole time. **Load to 0 A and `OFF` at 100 °C on L2, Q1 or D2.**
-    That is my limit: L2 is made for 105 °C, Q1's chip for 150 °C, and I have no datasheet for D2. L2 should
-    rise by about 15 °C (calculated). Use an infrared camera, or a thermocouple under insulating tape: Q1's
-    tab and D2's band carry the switching voltage.
-19. **A load that goes off.** Load to 0 A, switch off, and connect the 47 Ω beside it. `SETV 5`, `ON`, 3 A,
-    the oscilloscope on J2. Switch the load off at its button: a peak of about 7 V, over 5.5 V for about 11
-    ms (simulated). Above 8 V: connect nothing to J2 that this would destroy. Then switch off, let it cool,
+    1 °C in 5 minutes. For 3 A at 10 V put two 5 Ω in series and the third beside that pair: the supply
+    shows about 2.7 A (calculated). The third takes 20 W, and the plate burns fingers. Stay beside it the
+    whole time. **`OFF` at 100 °C on L2, Q1 or D2.** That is my limit: L2 is made for 105 °C, Q1's chip for
+    150 °C, and I have no datasheet for D2. L2 should rise by about 15 °C (calculated). Use an infrared
+    camera, or a thermocouple under insulating tape: Q1's tab and D2's band carry the switching voltage.
+19. **A load that goes off.** Three 5 Ω side by side again, and the 47 Ω straight from OUT+ to GND, before
+    the switch. `SETV 5`, `ON`, the oscilloscope on J2, single shot, trigger at 5.5 V. Open the switch: a
+    peak of about 7 V, over 5.5 V for about 11 ms (simulated). Do not close it with the output on: J2 would
+    drop under 1 V. Above 8 V: connect nothing to J2 that this would destroy. Then switch off, let it cool,
     and take the load, the 47 Ω and the stop lead off again.
 
 **A board that passes this page is still not ready for** 3 A in a closed case, a short on J2, a 12 V supply
