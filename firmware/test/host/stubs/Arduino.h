@@ -139,6 +139,23 @@ public:
 inline HardwareSerial Serial;
 
 #define _BV(b) (1 << (b))
+
+// The ATmega328P's ADC: ADSC starts a conversion of what ADMUX selects, done at once.
+#define REFS0 6
+#define ADSC 6
+inline uint8_t ADMUX;
+inline uint16_t ADC;
+inline uint16_t (*hostConvert)(uint8_t admux) = nullptr;
+struct AdcControl
+{
+    void operator|=(int bits)
+    {
+        if (bits & (1 << ADSC))
+            ADC = hostConvert(ADMUX);
+    }
+    int operator&(int) const { return 0; }
+};
+inline AdcControl ADCSRA;
 // The macros of Arduino.h, after every standard header.
 #define min(a, b) ((a) < (b) ? (a) : (b))
 #define max(a, b) ((a) > (b) ? (a) : (b))

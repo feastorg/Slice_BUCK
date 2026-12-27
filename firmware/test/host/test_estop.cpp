@@ -1,5 +1,5 @@
 // The e-stop on D2: LOW holds the output off, and only HIGH and a new ON
-// bring it back. Also the over- and under-voltage cut-offs, the serial commands and the
+// bring it back. Also the over- and under-voltage and bus cut-offs, the serial commands and the
 // watchdog.
 #include <vector> // before the macros of Arduino.h
 #include <Arduino.h>
@@ -18,6 +18,43 @@ void markStale();
 #include "../../slice_buck/slice_buck.ino"
 
 static const int ESTOP = 2, PWM = 9;
+
+// The Nano's 1.1 V reference read against +5V. As on the chip, the first reading after
+// another channel is wrong, and the second still has some of A0's charge in it, unless GND
+// was read before.
+static int rail = 224;
+static int railReads;
+static bool railNoise = false; // random, 1 count rms
+static int noise()
+{
+    static uint32_t x = 1;
+    double sum = 0;
+    for (int i = 0; i < 12; i++)
+    {
+        x = x * 1103515245u + 12345u;
+        sum += (x >> 8 & 0xFFFF) / 65536.0;
+    }
+    return railNoise ? (int)floor(sum - 6 + 0.5) : 0;
+}
+static bool badMux = false;
+static uint16_t convertStub(uint8_t admux)
+{
+    static int before = -1, wrong = 0;
+    const int mux = admux & 0x0F;
+    badMux |= admux != (_BV(REFS0) | mux) || (mux != 0x0E && mux != 0x0F);
+    const int last = before;
+    before = mux;
+    if (mux == 0x0F)
+        return 0;
+    if (last == 0x0E)
+    {
+        before = -1; // analogRead(A0) comes next
+        railReads++;
+        return rail + wrong + noise();
+    }
+    wrong = last == 0x0F ? 0 : 12;
+    return 40;
+}
 
 static bool driving() { return (TCCR1A & _BV(COM1A1)) || hostLevel[PWM] == HIGH; }
 // The status LED's last frame, green-red-blue.
@@ -96,6 +133,7 @@ static void onEnable()
 
 int main()
 {
+    hostConvert = convertStub;
     // The watchdog, still on after its own reset, goes off first and comes on
     // after the boot second. The start line says what a reset lost.
     hostWdtOn = true;
@@ -149,6 +187,127 @@ int main()
     send("ON");
     run(60); // the duty ramps up
     CHECK(duty == 257);
+
+    // The bus goes: U1 stops, and +5V falls from 5.02 to 4.65 V, which is what USB gives.
+    // The output is off after two readings, says so, and stays off when the bus is back.
+    for (const char *mode : {"SETV 2", "SETV 3.3", "SETV 5", "SETV 8", "SETV 12", "SET 60", "SET 128", "SET 255"})
+        for (int gone : {2, 3, 5, 100})
+        {
+            const bool setv = mode[3] == 'V';
+            send("OFF");
+            rail = 224;
+            run(50);
+            vout(setv ? atof(mode + 5) : 12);
+            send(mode);
+            send("ON");
+            run(setv ? 2600 : 150);
+            CHECK(driving() || setv);
+            Serial.out.clear();
+            rail = 242;
+            run(1);
+            CHECK(enabled && !printed("ERR"));
+            run(1);
+            CHECK(!enabled && !driving() && duty == 0);
+            CHECK(printed("ERR: BUS vout:") && printed("V, output off\r\n"));
+            run(gone);
+            CHECK(ledAmber());
+            rail = 224;
+            run(3000);
+            CHECK(!enabled && !driving() && ledAmber() && regulate == setv);
+            send("ON");
+            run(100);
+            CHECK(enabled && ledGreen());
+        }
+    // One reading alone does nothing, and neither do 5 counts, 2.2 %.
+    vout(5);
+    send("SETV 5");
+    Serial.out.clear();
+    for (int i = 0; i < 200; i++)
+    {
+        rail = i % 2 ? 224 : 242;
+        run(1);
+    }
+    rail = 224;
+    run(50);
+    rail = 229;
+    run(300);
+    CHECK(enabled && !printed("ERR"));
+    rail = 224;
+    run(2100); // railRef has followed by a count, and comes back
+    CHECK(railRef == 224);
+    rail = 230;
+    run(2);
+    CHECK(!enabled && printed("ERR: BUS"));
+    // While the bus is gone, ON is off again after two readings.
+    rail = 242;
+    send("OFF");
+    run(500);
+    Serial.out.clear();
+    send("ON");
+    run(3);
+    CHECK(!enabled && printed("OK: ON") && printed("ERR: BUS"));
+    // A drift over hours is no fault, up or down: 1 count in 2 s here.
+    rail = 224;
+    run(100);
+    send("ON");
+    Serial.out.clear();
+    for (int i = 0; i < 40; i++)
+    {
+        rail += i < 20 ? 1 : -1;
+        run(2000);
+    }
+    CHECK(enabled && !printed("ERR"));
+    // A Nano that starts on USB alone takes what it finds, and then the bus comes.
+    send("OFF");
+    rail = 242;
+    hostOnWdtDisable = hostOnWdtEnable = nullptr;
+    boot(HIGH);
+    CHECK(railRef == 242);
+    rail = 224;
+    run(100);
+    CHECK(railRef == 229); // most of it at once
+    run(6000);
+    CHECK(railRef == 224);
+    Serial.out.clear();
+    run(1000);
+    CHECK(railReads > 100000 && !printed("ERR")); // and nothing is said with the output off
+    rail = 242;
+    run(50);
+    CHECK(!printed("ERR"));
+    rail = 224;
+    run(100);
+    // A noisy reading for 5 minutes: no trip, and railRef stays in the middle. A lost bus
+    // still shows within a few milliseconds.
+    send("ON");
+    Serial.out.clear();
+    railNoise = true;
+    int lowest = 999, highest = 0;
+    for (int i = 0; i < 300000; i++)
+    {
+        run(1);
+        lowest = min(lowest, (int)railRef);
+        highest = max(highest, (int)railRef);
+    }
+    CHECK(enabled && !printed("ERR"));
+    CHECK(lowest >= 221 && highest <= 227);
+    rail = 242;
+    run(3);
+    CHECK(!enabled && printed("ERR: BUS"));
+    railNoise = false;
+    rail = 224;
+    run(5000);
+    // Half an ON from before the bus went does not run after it.
+    send("ON");
+    Serial.in = "O";
+    run(3);
+    rail = 242;
+    run(3);
+    rail = 224;
+    run(100);
+    Serial.in += "N\n";
+    run(60);
+    CHECK(!enabled && printed("ERR: STALE, send it again\r\n"));
+    send("SET 128");
 
     // Regulating: a stop drops the integrator, and ON goes back to the SETV
     // setpoint, not to the SET duty from before.
@@ -1034,5 +1193,6 @@ int main()
     CHECK(from != std::string::npos && to != std::string::npos);
     printf("longest STATUS line seen: %zu bytes\n", to + 2 - from);
     CHECK(to + 2 - from < sizeof statusOut.b);
+    CHECK(!badMux);
     return checkReport("test_estop");
 }
