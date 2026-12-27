@@ -134,6 +134,7 @@ static void onEnable()
 int main()
 {
     hostConvert = convertStub;
+    hostAnalog[A3] = 689; // the bus at 11.8 V: / 3.5, against 5 V
     // The watchdog, still on after its own reset, goes off first and comes on
     // after the boot second. The start line says what a reset lost.
     hostWdtOn = true;
@@ -846,7 +847,7 @@ int main()
     send("SET 255");
     send("STATUS");
     run(10);
-    CHECK(printed("mode:SET ") && printed("target:511/511\r\n"));
+    CHECK(printed("mode:SET ") && printed("target:511/511 bus:11.8V\r\n"));
     CHECK(!printed("duty:511/511"));
     // Every hold ends the ramp at once. Nothing moves until ON, which starts at 0.
     for (int cut = 0; cut < 4; cut++)
@@ -1182,6 +1183,7 @@ int main()
     hostLevel[ESTOP] = LOW;
     run(5);
     hostAnalog[A0] = 1023;
+    hostAnalog[A3] = 1023;
     send("SETTOP 23000");
     send("SETV 12");
     v_ramp = 12.0f;

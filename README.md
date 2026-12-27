@@ -66,8 +66,11 @@ then there is no stop to test; open it again before the slice goes into a loaf.
 | D3 | INT | slot bus INT |
 | D4 | SYNC | slot bus SYNC |
 | D5 | LED | status LED D1 (WS2812B-4020) |
+| D6 | BUS_REF | half of +5V: the analog comparator's + input, AIN0 |
+| D7 | BUS_SNS | the 12 V bus / 3.5: the comparator's - input, AIN1 |
 | D9 | switching | PWM to the gate driver (Timer1, 31.25 kHz) |
 | A0 | feedback | Vout through R7 (20.0k) and R8 (10.0k): Vout / 3 |
+| A3 | BUS_SNS | the same point as D7, for `bus:` in STATUS |
 | A4 / A5 | I2C_DAT / I2C_CLK | slot bus I2C |
 
 ## Status
@@ -184,8 +187,8 @@ reads
   duty and 3.3 V at `SET 128`; up to `SET 33` there is no limit. A 9.8 V bus gives more
   than that with 3 A drawn, and a load step of 3 A did not trip it in simulation.
 
-The causes are an A0 that has lost Vout (R7 open, R8 shorted), or a low 12 V that the bus
-cut-off below does not see. In simulation, with a lost A0:
+The cause is an A0 that has lost Vout (R7 open, R8 shorted). A low 12 V is cut off before that, see
+below. In simulation, with a lost A0:
 
 | A0 lost | Load | What the load sees |
 | --- | --- | --- |
@@ -206,28 +209,45 @@ an overload either. Upwards `SET` has only the 13 V limit, which acts after 50 m
 does not need A0 to drive the output, but it cuts off when A0 reads too low. A load that
 12 V would destroy needs its own over-voltage protection.
 
-**Bus cut-off:** the output turns off the same way, with `ERR: BUS`, when the 12 V falls so low that
-the buck for +5V (U1) stops: at about 6.7 V, 6.1 to 7.4 V with tolerances. **It stays off when the bus
-comes back, until `ON`.** It holds for SETV and `SET` alike.
+**Bus cut-off:** the output turns off when the 12 V falls under about 8.8 V, within some 20 to 50 µs, and
+**stays off when the bus comes back, until `ON`.** It holds for SETV and `SET` alike. The sketch then prints
+`ERR: BUS DIP`, and the LED is amber.
 
-- **How the Nano sees it.** The bus is on none of its pins. But when U1 stops, +5V falls to what USB
-  gives through the Nano's diode, 4.3 to 4.9 V. The sketch reads the Nano's own 1.1 V reference against
-  +5V once a millisecond, and cuts off when two readings in a row are 2.7 % high. In simulation the
-  output is off 2 to 3 ms after the bus has passed U1's limit.
-- **What does not trip it:** anything that leaves the bus above 7.4 V, as U1 then holds +5V. In
-  simulation none of 328 runs did, with 3 A switched on and off on a bus of 8.5 to 12 V behind up to
-  0.3 Ω, and with a bus that sags to 7.6 to 10 V for 5 to 300 ms, as when a motor starts.
-- **What it does not see:** a bus that stays above 7.4 V. A dip that is over within about 2 ms it sees too
-  late: the output usually goes off, but only after the bus is back. What J2 then gets is
-  [below](#what-a-load-step-or-a-bus-dip-does).
-- **It needs +5V to fall by at least 0.15 V.** If USB leaves it higher than that, for example with a Nano
-  that has no diode at its USB socket, only `ERR: UV` is left. [Testing](docs/testing.md), step 5, measures
-  it.
-- **`ERR: BUS` with a good 12 V:** the reading is noisy. Note it, and send `ON` again. In simulation random
-  noise of 1 count rms never tripped it in 30 minutes, and 1.5 counts did 34 times. How noisy a real
-  board is, I have not measured.
-- For 10 to 20 s after the bus has gone, `ON` ends in `ERR: BUS` at once. Later, or if the sketch has
-  started without the 12 V, it ends in `ERR: UV` within 0.1 s, as +5V has not fallen since.
+- **How it works.** The Nano's analog comparator compares the bus (D7) with half of +5V (D6). Its interrupt
+  turns D9 off and sets a latch that every write to D9 checks. Only `ON` clears it. In a simulated Nano D9
+  was off 2 to 3 µs after the comparator, and it can take about 35 µs while the LED changes colour. R15 to R17
+  with C13 add 16 µs.
+- **The limit is 1.75 × +5V:** 8.8 V at 5.02 V, and 8.1 to 9.4 V with all tolerances (1 % resistors, +5V of
+  4.9 to 5.1 V, 40 mV of offset in the comparator, and the leakage of the pins).
+- **The price: a motor that starts on the same Loaf switches the output off** if it pulls the bus under the
+  limit. If that happens, give the motor its own supply, or a stronger 12 V. A bus of 10.8 V behind 0.3 Ω did
+  not trip it in simulation with 3 A switched on and off, also with the limit at 9.4 V.
+- **`ON` needs a bus of about 9.1 V.** Under that it answers `ERR: BUS LOW bus:8.9V, output off`, so the
+  output cannot run at the edge of the limit.
+- **While the output is off** nothing trips, and a dip prints nothing.
+- STATUS shows the voltage as `bus:`. It is measured against +5V, so on USB alone it reads up to 15 % high.
+
+Two more checks stand behind the comparator, for a broken D6 or D7:
+
+- `ERR: BUS LOW vout:`, when A3 has read the bus under about 8.4 V for 3 ms.
+- `ERR: BUS vout:`, when +5V falls. The buck for +5V (U1) stops when the bus is under about 6.7 V, 6.1 to 7.4 V
+  with tolerances, and +5V then falls to what USB gives through the Nano's diode, 4.3 to 4.9 V. The sketch
+  reads the Nano's own 1.1 V reference against +5V, and cuts off after two readings that are 2.7 % high, 2 to
+  3 ms later. That needs a fall of at least 0.15 V: [testing](docs/testing.md), step 5, measures it. If this
+  one comes with a good 12 V, the reading is noisy.
+
+**If you see one of these two and not `ERR: BUS DIP`, the comparator did not work:** check R15 to R19, C13 and
+C14.
+
+**`ERR: BUS WATCH bus:12.0V` on `ON`:** A3 sees the bus, but the comparator does not agree. Check R15 to
+R19, C13 and C14. If the bus was dipping at that moment, `ON` works the next time.
+
+**`ERR: BUS DIP` after every `ON`, but `bus:` reads 12 V?** The 12 V sags only while the load draws. Measure
++12V at the moment of the trip, and look for thin wires or a supply at its limit.
+
+**This sketch belongs to this board.** On one without R15 to R19, D6, D7 and A3 are open: `ON` then answers
+`ERR: BUS LOW` or `ERR: BUS WATCH`, or starts by chance, and the output can go off at any time. No such
+board has been built.
 
 ### What a load step or a bus dip does
 
@@ -239,99 +259,63 @@ simulation at SETV 5:
   SETV 3.3 the dip goes to 1.8 V and lasts 41 ms. With nothing left the peak is 7.8 V, over 5.5 V for
   0.17 s, as only R9 discharges C9. The peak is the energy in L2 and the ringing of the output
   filter: no firmware stops it. So do not run logic from J2 beside a load that switches 3 A.
-- **A bus dip that no cut-off sees in time** rings J2 when the bus comes back:
+- **A bus dip** under the limit leaves almost no peak on J2. What the cut-off does not see is a dip that stays
+  above it:
 
-  | Setting | Bus at 0 to 6 V, up to 2 ms | Bus at 7 to 7.6 V, any time |
+  | Setting | Bus under the limit, for any time | Bus down to just above the limit |
   | --- | --- | --- |
-  | SETV 2 | 3.9 V, 6 A | 4.9 V, 6 A |
-  | SETV 3.3 | 6.3 V, 8 A | 6.8 V, 7 A |
-  | SETV 5 | 9.7 V, 11 A | 9.7 V, 8 A |
-  | SETV 8 | 17.3 V, 16 A | 14.6 V, 10 A |
-  | `SET 128` | 14.8 V, 16 A | 11.4 V, 8 A |
-  | SETV 12, `SET 255` | 24.6 V, 24 A | 17.2 V, 13 A |
+  | SETV 2 | 2.5 V, 4 A | 3.7 V, 5 A |
+  | SETV 3.3 | 4.0 V, 4 A | 5.5 V, 6 A |
+  | SETV 5 | 5.4 V, 4 A | 8.5 V, 7 A |
+  | SETV 8 | 8.4 V, 6 A | 13.5 V, 8 A |
+  | `SET 128` | 11.4 V, 9 A | 11.4 V, 7 A |
+  | SETV 12, `SET 255` | 12.1 V, 9 A | 15.9 V, 10 A |
 
-  These are the highest peaks on J2 and in L2, with nothing, 47 Ω or 3 A on J2. C9 is rated 25 V and L2
-  5.5 A. The model does not let L2 saturate, so the real current is higher. **Firmware can hardly do
-  better:** the Nano cannot see the bus itself, L2 and C9 ring up in 1 ms, and a stricter limit on J2 also
-  trips on a 3 A load step (tried in simulation: SETV 12, a 12 V bus behind 0.3 Ω). A dip to 7.0 V counts
-  as seen or not, depending on where U1 stops. From SETV 8.3 up, and at `SET 255`, `ERR: UV` cuts off
-  after some 3 to 8 ms on a bus of 7.6 V or less.
+  These are the highest peaks on J2 and in L2, with nothing, 47 Ω or 3 A on J2, for dips of 0.02 ms to 1 s,
+  and with the limit at 8.2 V as well as at 8.8 V. 11.4 V is what `SET 128` gives with nothing on J2, also
+  without a dip. The 9 A come from a bus that goes to 0 V and back within 0.5 ms. C9 is rated 25 V and L2
+  5.5 A. The model does not let L2 saturate, so the real current is higher. Without the comparator the peaks
+  went up to 9.7 V at SETV 5 and 24.6 V at SETV 12.
 
-  **A short on the bus also pulls J2 below zero,** as C9 empties through L2 and Q1: -2.6 V at SETV 5, -4.8
-  V at SETV 8 and -7.9 V at SETV 12 in simulation, for 2 ms at most. C9 and many loads do not take that.
-  No cut-off prevents it. A 12 V supply that is only switched off does not do it, as C5 holds the bus up.
+  **A short on the bus also pulls J2 below zero,** as C9 empties through L2 and Q1: -2.6 V at SETV 5, -4.8 V
+  at SETV 8 and -7.9 V at SETV 12 in simulation, for 2 ms at most. L2 then carries 5.5, 9.4 and 14.5 A
+  backwards, through Q1's body diode. The table above counts only the current toward J2. C9 and many loads
+  do not take that. No cut-off prevents it. A 12 V supply that is only switched off does not do it, as C5
+  holds the bus up.
 
 C9 is 470 µF for the first of these: with 100 µF the peaks are 9.1 V and 9.9 V. After `OFF` or an
 e-stop with nothing connected, C9 takes about 1 s to fall from 12 V to 1 V.
 
-**All of this is with USB in the Nano,** as it is when you send commands. **With the USB cable out, a dip
-ends the run too:** +5V falls further, `ERR: BUS` comes first, and 2 to 5 ms after U1 has stopped the Nano
-resets (calculated, for a reset at 2.7 V). D9 then floats, R3 holds Q3 off, and Q1 stays off. The output
-stays off when the bus comes back, until you send the setpoint and `ON` again. A dip that ends within
-about 2 ms can still ring J2.
+**With the USB cable out** the comparator cuts off just the same. If the bus stays away, +5V goes too and the
+Nano resets. D9 then floats, R3 holds Q3 off, and Q1 stays off. The output stays off when the bus comes back,
+until you send the setpoint and `ON` again.
 
-**Switch the 12 V on before `ON`.** With no bus, `ERR: BUS` or `ERR: UV` cuts off within 0.1 s of `ON`,
-and the output stays off until the next `ON`, also when the bus comes back.
+**Switch the 12 V on before `ON`.** With no bus, `ON` answers `ERR: BUS LOW` and the output stays off, also when
+the bus comes back.
 
-**If the 12 V fails while the output is on and USB is in, the Nano goes on,** and `ERR: BUS` cuts the
-output off once the bus has fallen to about 6.7 V. That depends on what holds the bus up. In simulation,
-with C5 alone, and in brackets with 680 µF more, as on a Loaf:
+**If the 12 V fails while the output is on and USB is in, the Nano goes on,** and `ERR: BUS DIP` cuts the output
+off once the bus has fallen to about 8.8 V. That depends on what holds the bus up. In simulation, with C5
+alone, and in brackets with 680 µF more, as on a Loaf:
 
 | Setting | R9 alone | 47 Ω | 3 A |
 | --- | --- | --- | --- |
-| SETV 5 | 49 ms (0.21 s) | 21 ms (73 ms) | 3 ms (5 ms) |
-| SETV 3.3 | 50 ms (0.22 s) | 29 ms (0.11 s) | 3 ms (6 ms) |
-| SETV 8 | 52 ms (0.20 s) | 15 ms (42 ms) | 3 ms (4 ms) |
-| `SET 128` | 0.11 s (0.23 s) | 16 ms (56 ms) | 3 ms (5 ms) |
+| SETV 3.3 | 30 ms (0.14 s) | 17 ms (69 ms) | 1 ms (3 ms) |
+| SETV 5 | 29 ms (0.13 s) | 11 ms (45 ms) | 1 ms (3 ms) |
+| SETV 8 | 27 ms (0.12 s) | 7 ms (25 ms) | 1 ms (2 ms) |
+| `SET 128` | 56 ms (0.13 s) | 8 ms (31 ms) | 1 ms (3 ms) |
+| SETV 12, `SET 255` | 70 ms (0.14 s) | 9 ms (18 ms) | 1 ms (2 ms) |
 
-At SETV 12 and `SET 255` it is often `ERR: UV` that comes first, after 0.1 s at most (0.2 s). If neither
-has come, send `OFF` before you switch the 12 V on again. All this needs the stop line to be fed. If its
-5 V comes from a controller that fails with the 12 V, the stop turns the output off, and it stays off
-until `ON`.
+All this needs the stop line to be fed. If its 5 V comes from a controller that fails with the 12 V, the stop
+turns the output off, and it stays off until `ON`.
 
 For a load that cannot take these peaks, add a clamp, or capacitance at the load. With 1 mF or
 more there, switching 3 A off with nothing else drawing can end in `ERR: OV` in
 simulation, because Vout stays more than 1 V high for over 50 ms. At SETV 0.5 and below
 it can without that.
 
-To limit it, SETV caps the duty at what the setpoint needs from a 9.8 V bus with 3 A
-drawn. On a lower bus a heavy load can therefore get less than its setpoint. From
-SETV 8.3 up there is no cap.
-
-### What a low bus does
-
-`ERR: BUS` cuts off a bus that falls under about 6.7 V while the output is on. **This section is for a low
-bus that it cannot see:** one that was already low when the sketch started or for 20 s before `ON`, or any
-if USB holds +5V up (above).
-
-`ERR: UV` looks at Vout, not at the bus. USB in this Slice cannot hold the bus up, because of D4. USB
-in another Slice without such a diode can still put about 4 V there. On a bus that stays at 4 V, in
-simulation:
-
-- With about 3 A drawn, SETV 3.3 to 8.2 read under 60 % of their setpoint and cut off after
-  0.52 to 0.55 s. Up to about SETV 6 that is because of the duty cap: at SETV 3.3 and 5
-  Vout is 1.5 and 2.3 V. Below about SETV 2.5 it is on the edge: with a resistive load and
-  the Nano at 4.35 to 4.6 V the cut-off may not come. A dip shorter than 0.5 s does not cut
-  off.
-- `SET 255` and SETV 8.3 to 12 cut off within about 20 ms, with or without a load.
-- With nothing connected, SETV 5 stays on at 3.9 V **with no error**. SETV 8 cuts off after
-  0.55 s.
-
-This holds while USB feeds the Nano, whose 5 V may then be 4.35 to 4.6 V. `est_vout` reads
-15 to 9 % too high in that case, and the cut-offs above still come (simulated from 4.35 to
-5.1 V). What changes is how low the bus must be, with 3 A drawn at SETV 3.3 to 8.2:
-
-| Nano's supply | Cuts off up to a bus of |
-| --- | --- |
-| 5.0 V | 5.0 to 5.3 V |
-| 4.6 V | 4.6 to 4.9 V |
-| 4.35 V | 4.4 to 4.7 V |
-
-**Above that, and with a lighter load, a lower output than asked for goes unreported.** If
-`est_vout` stays under the setpoint for more than a second and no `ERR: UV` has come, send
-`OFF` and check the 12 V before the next `ON`: a bus that comes back at once can still ring
-J2. With the cable out the Nano resets instead and the output goes off, as above. I
-calculated that and did not simulate it.
+SETV also caps the duty at what the setpoint needs from a 9.8 V bus with 3 A drawn. On a bus between the
+limit and 9.8 V a heavy load can therefore get less than its setpoint, with no error: `est_vout` shows it.
+From SETV 8.3 up there is no cap.
 
 ### The duty ramp
 
