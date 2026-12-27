@@ -53,9 +53,10 @@ R4 pulls the driver to +12 V).
 
 The e-stop gates the stage in hardware: U2 (74LVC1G17) buffers the bus E-stop,
 and while it is low, open or unwired Q6 opens Q3's source, so Q1 stays off
-whatever D9 does. For bench use without a backplane, close the BENCH jumper
-JP1 on the back (silked "OPEN IN LOAF"); open it again before the slice goes
-into a loaf.
+whatever D9 does. For bench use without a backplane, feed bus pin 6 from the
+Nano's 5V pin through 1 kΩ, as in the [first power-up](docs/testing.md). The BENCH
+jumper JP1 on the back (silked "OPEN IN LOAF") does the same without the wire, but
+then there is no stop to test; open it again before the slice goes into a loaf.
 
 ## Nano pin map
 
@@ -81,8 +82,9 @@ into a loaf.
   that R4 is open. Q1 then does not turn off between pulses and J2 gets the full bus: about 12 V
   at any duty from 5 % up in simulation. Under `SET` the sketch does not cut this off, because it
   is below the 13 V limit. `OFF` and the e-stop still do.
-- Tested: no bench records, and the firmware has not run on a board. The
-  switch stage has a SPICE check and the e-stop handling host tests (see Use).
+- Tested: no bench records, and the firmware has not run on a board. Do the
+  [first power-up](docs/testing.md) before you connect anything to J2. The switch
+  stage has a SPICE check and the e-stop handling host tests (see Use).
 
 ## Use
 
