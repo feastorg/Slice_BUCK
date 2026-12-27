@@ -17,7 +17,8 @@ repeat it before you go on. Simulation and host tests: [README](../README.md#use
   fuse.
 - **What can hurt:** nothing protects against reversed polarity, and C5 can then burst. Nothing limits the
   output current, and the board has no fuse: a short on J2 is not a test. Take rings and watches off. L2,
-  Q1, D2 and the loads get hot. Wear safety glasses.
+  Q1, D2 and the loads get hot. Wear safety glasses. **With USB in, the output can come back by itself when
+  a lost 12 V returns:** always up to `SET 33`, and at any setting before `ERR: UV` has come.
 - **"Switch off"** means: send `OFF`, take the USB cable out, switch the 12 V off, and wait until C5 reads
   under 1 V. That can take a minute.
 - **If something smokes, gets hot, or J2 does not fall: the 12 V first, at the supply's output switch, then
@@ -29,12 +30,14 @@ repeat it before you go on. Simulation and host tests: [README](../README.md#use
 
 1. **Look.** Lay the board on something that does not conduct, with the Nano out. C5 and C9: long lead in
    the square pad, at the "+". D2: its band faces J2's side of the board; turned round, it shorts the 12 V
-   as soon as Q1 is on. JP1, on the back at "OPEN IN LOAF", is open and stays open.
+   as soon as Q1 is on. D4, on the back: its band faces U1. JP1, on the back at "OPEN IN LOAF", is open and
+   stays open.
 2. **Measure,** meter on ohms. A climbing reading can take a minute.
 
    | Red lead | Black lead | Good | If not |
    | --- | --- | --- | --- |
-   | +12V | GND | climbs above 10 kΩ | near 0: a short, or C5 reversed |
+   | +12V | GND | climbs above 10 kΩ | near 0: a short, or C5 reversed. Under 10 kΩ, but not near 0: a short behind D4, see the next row |
+   | D4's band end (back) | GND | climbs above 10 kΩ | near 0: a short at C1 or U1 |
    | +5V (socket, 5V) | GND | climbs above 1 kΩ | near 0: a short near U1, L1 or D1 |
    | U1 pin 1 (back, at `*`), on the pin itself | +5V | under 1 Ω | open: solder it. Without it +5V follows the 12 V and destroys D1 and U2 |
    | OUT+ | GND | about 970 Ω (calculated) | near 0: a short. 30 kΩ: R9 is open |
@@ -50,7 +53,7 @@ touch it. Use the output switch, not a live plug. J2 empty.
 3. Nano out. Set 6 V and switch on: +5V stays near 0 V. Raise it slowly to 12 V: +5V comes at 7.1 to 8.1 V
    and reads 4.95 to 5.10 V, under 0.05 A flows, J2 is at 0 V. Lower it: +5V goes at 6.1 to 7.4 V.
    - +5V above 5.2 V: the 12 V off at once, then check U1's pin 1. Supply at its limit: back to step 2.
-   - +5V missing, or at other voltages: check R13, R14, U1 and L1. J2 not at 0 V: Q1, Q3, Q4, Q6.
+   - +5V missing, or at other voltages: check D4, R13, R14, U1 and L1. J2 not at 0 V: Q1, Q3, Q4, Q6.
 4. **The hardware stop, without firmware.** Switch off. Put a wire in the Nano's socket from D9, the 12th
    hole from the end away from "USB" on J1's side, to 5V, the 4th hole on the other side, counted from the
    same end. The stop lead is not connected, so the board is in stop. Set 12 V and switch on. **J2 stays at
@@ -62,9 +65,14 @@ touch it. Use the output switch, not a live plug. J2 empty.
 ## USB and 12 V together
 
 5. Switch off and put the Nano in, its USB socket over the word "USB". No stop lead, no Loaf, limit 0.5 A.
-   USB in, 12 V off: +5V reads 4.3 to 4.9 V (calculated), and +12V about 4 V, or less with the supply
-   connected. The LED is red after a second.
+   USB in, 12 V off: +5V reads 4.3 to 4.9 V (calculated). The LED is red after a second.
    - +5V outside 4 to 5.3 V: USB out, back to step 2. LED dark: check D1.
+   - **USB must not reach the 12 V.** J2 empty. USB out, and take both 12 V wires off at the supply: they
+     stay in J1. Clip the stop lead's 1 kΩ, closed, between their free ends. USB in, wait 2 s, at room
+     temperature: under 0.5 V between the ends, while +5V reads as before. About 4 V: D4 is shorted or
+     bridged, and you go no further. In between: D4 is warm or leaks too much, so let it cool and measure
+     again. Without the 1 kΩ more than 0.5 V is no fault.
+   - In both cases USB out, the 1 kΩ off, and the wires back on the supply, plus and minus checked.
 6. Oscilloscope on +5V, single shot, trigger at 5.3 V. Switch the 12 V on with USB in: the peak stays under
    5.5 V (5.1 V simulated), and +5V then reads 4.95 to 5.10 V. This once: normally the 12 V comes first.
    Switch the 12 V off, wait 10 s, and repeat with the trigger halfway between the two readings of +5V: it
@@ -110,9 +118,11 @@ fault is found: U2 and Q6 first, and if it only comes back after the 12 V was aw
 14. **Without USB:** `ON`, then take the USB cable out. J2 stays at 5 V, as there is no link timeout. Open
     the stop lead: J2 falls to 0 V. Close it: J2 stays there. If J2 falls when the cable comes out, the Nano
     has reset. That is safe: write it down and go on.
-15. **The 12 V fails.** Switch off and take the 47 Ω off. Switch on, `SETV 12`, `ON`, wait 3 s. Switch only
-    the 12 V off: `ERR: UV` comes. After 5 s switch it on again: J2 stays at 0 V. No `ERR: UV`: send `OFF`
-    before the 12 V comes back, or J2 can ring.
+15. **The 12 V fails.** Switch off and take the 47 Ω off. Switch on, `SETV 5`, `ON`, wait 3 s. Switch only
+    the 12 V off, USB stays in: J2 falls, and `ERR: UV` comes within 5 s (about 1.5 s calculated). While J2
+    still falls, wait: the supply's own capacitors can make it longer. Only then switch it on again: J2
+    stays at 0 V. If J2 stays at 3.5 V or more without `ERR: UV`: send `OFF` before the 12 V comes back, or
+    J2 can jump to over 10 V. Then repeat the D4 test of step 5.
 16. **On a Loaf** with its e-stop wired, no other Slice in it, and J2 empty. Switch off, and take the supply
     wires and the stop lead off. JP1 is open. Seat the Slice with the Loaf off and its stop pressed. Loaf
     on: LED red, J2 at 0 V. Release the stop: LED green, J2 at 0 V. USB in, `SETV 5`, `ON`, press the stop:
@@ -147,9 +157,10 @@ The peak can be lower than with the switch, as the load may take longer to go of
     the supply shows about 2.7 A (calculated). If it reaches its limit, J2 and +12V sag, with or without
     `ERR: UV`: `OFF`, and use `SETV 9`, about 2.2 A. The third takes 20 W, and the plate burns fingers. Stay
     beside it the whole time. **`OFF` at 100 °C on L2, Q1 or D2.** That is my limit: L2 is made for 105 °C,
-    Q1's chip for 150 °C, and I have no datasheet for D2. L2 should rise by about 15 °C (calculated). Use an
-    infrared camera, or a thermocouple under insulating tape: Q1's tab and D2's band carry the switching
-    voltage.
+    Q1's and D2's chips for 150 °C. D2 loses about 1 W at most, at 3 A and `SETV 5`, which makes its chip
+    some 10 °C hotter than its band (calculated), so 100 °C suits it too. L2 should rise by about 15 °C
+    (calculated). Use an infrared camera, or a thermocouple under insulating tape: Q1's tab and D2's band
+    carry the switching voltage.
 19. **A load that goes off.** `OFF`, let the plate cool, then three 5 Ω side by side again, and the 47 Ω
     straight from OUT+ to GND, before the switch. Send `SETV 5` and see `OK: V=5.00` before `ON`. The
     oscilloscope is on J2, single shot, trigger at 5.5 V. Open the switch: a peak of about 7 V, over 5.5 V
@@ -166,6 +177,7 @@ that dips under load, or running unattended: the watchdog has not been tested on
 | --- | --- | --- | --- |
 | Board number, sketch commit, instruments | | | |
 | 3: +5V comes, reads, goes | 7.1 to 8.1 V, 4.95 to 5.10 V, 6.1 to 7.4 V | | |
+| 5: the 12 V wires on USB alone, 1 kΩ | under 0.5 V | | |
 | 6: peak on +5V | under 5.5 V | | |
 | 9: J2 at `SETV` 2, 5, 10 | 1.9 to 2.1, 4.85 to 5.2, 9.7 to 10.4 V | | |
 | 10: `SETTOP` | 19000 to 21200 | | |

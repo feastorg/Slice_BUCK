@@ -96,9 +96,9 @@ fails, the output stays as it was until the e-stop, unless the bus dips (see
 `make -C test/host` there runs its host tests, after `pio pkg install`.
 
 The 5 V buck starts at about 7.6 V on the bus (8.1 V at most) and stops at about 6.7 V (7.4 V at
-most), so it stays off while only USB feeds the Slice. USB still puts about 4 V on the bus of an
-unpowered Loaf: do not plug USB into a Slice there. Unplug it before you switch the Loaf off: other
-Slices may lack this protection.
+most), so it stays off while only USB feeds the Slice. D4 keeps USB off the 12 V: on USB alone this
+Slice puts no more than the diode's leakage on the bus, under 0.5 V across 1 kΩ. Unplug USB before
+you switch the Loaf off all the same: other Slices may lack this diode, and then put about 4 V there.
 
 E-stop: the sketch reads D2 on every loop pass, with no internal pull-up.
 While D2 is LOW the output is off, `ON` answers `ERR: ESTOP`, and the status
@@ -229,8 +229,28 @@ run:** the buck for +5V stops at about 6.7 V on the bus (7.4 V at most), and the
 it. The output stays off when the bus comes back, until you send the setpoint and `ON` again. A dip
 that ends before the reset can still ring J2.
 
-**Switch the 12 V on before `ON`.** Without the bus `ERR: UV` cuts off within 0.1 s, and
-the output stays off until `ON`, also when the bus comes back.
+**Switch the 12 V on before `ON`.** With no bus, `ERR: UV` cuts off within 0.1 s of `ON`, and
+the output stays off until the next `ON`, also when the bus comes back.
+
+**If the 12 V fails while the output is on and USB is in, the Nano goes on.** D4 keeps USB off the
+bus, so the output falls and `ERR: UV` cuts it off, but not at once. The sketch on a model of the
+stage, with nothing else on the bus, cuts off after
+
+| Setting | R9 alone | 100 Ω | 47 Ω |
+| --- | --- | --- | --- |
+| SETV 5 | 1.4 s | 0.30 s | 0.16 s |
+| SETV 3.3 | 2.2 s | 0.36 s | 0.19 s |
+| SETV 2 | 4.6 s | 0.55 s | 0.29 s |
+
+In a Loaf it takes longer, two to three times with nothing connected, as the Loaf's capacitors hold
+the bus up. Below SETV 2 it takes longer too. With D4 very hot (above about 110 °C) and nothing
+connected, `ERR: UV` may not come at SETV 3.3 and below.
+
+A bus that comes back before that can ring J2, in the same model to 13 V at SETV 5. Up to SETV 8.2
+it gets worse: about 18 V at SETV 8, with more current in L2 than its 5.5 A. Up to `SET 33` nothing
+cuts off, and the output comes back by itself with the bus. **So send `OFF` before you switch the
+12 V on again.** All this needs the stop line to be fed. If its 5 V comes from a controller that fails
+with the 12 V, the stop turns the output off, and it stays off until `ON`.
 
 With nothing to cap the duty, a bus that comes back at once would ring J2 to about 20 V.
 Under `SET`, and from SETV 8.3 up, the third case above cuts off first. **It does not see**
@@ -254,7 +274,9 @@ SETV 8.3 up there is no cap.
 
 ### What a low bus does
 
-`ERR: UV` looks at Vout, not at the bus. On a bus that stays at 4 V, in simulation:
+`ERR: UV` looks at Vout, not at the bus. USB in this Slice cannot hold the bus up, because of D4. USB
+in another Slice without such a diode can still put about 4 V there. On a bus that stays at 4 V, in
+simulation:
 
 - With about 3 A drawn, SETV 3.3 to 8.2 read under 60 % of their setpoint and cut off after
   0.52 to 0.55 s. Up to about SETV 6 that is because of the duty cap: at SETV 3.3 and 5

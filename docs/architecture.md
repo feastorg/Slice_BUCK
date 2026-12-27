@@ -12,6 +12,10 @@ The [README](../README.md) holds the ratings, the pin map and the commands.
 12 V bus (J1) -> C5, C6 -> Q1 (P-FET, high side) -> L2 (220 µH) -> C9 (470 µF) -> J2. D2 carries L2's
 current while Q1 is off. R9 (1 kΩ) is a minimum load. There is no fuse in this path.
 
+The 5 V for the Nano comes from U1 (AP63205), through D4 (B340A). D4 keeps the Nano's USB power off
+the bus and so off Q1 and J2. The divider that switches U1 on and off (R13, R14) sits on the bus side
+of D4, so the voltages at which it starts and stops do not depend on the diode.
+
 ## Gate drive
 
 The Nano's D9 drives Q3, which pulls the bases of Q4 and Q5 low. Q5 then pulls Q1's gate to about
