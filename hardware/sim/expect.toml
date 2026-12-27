@@ -321,3 +321,81 @@ analysis = "tran"
 case = "set_ramp"
 meas = "max i(l2) from=0 to=105m"
 max = 5.5
+
+# ---- The bus watch: D7 = bus x R17 / (R15 + R16 + R17) = bus / 3.5 against D6 = +5V / 2
+
+# The limit is 1.75 x +5V: 8.785 V at 5.02 V. With +5V from 4.9 to 5.1 V, 1 % resistors and
+# the comparator's 40 mV of offset and 1 uA of leakage at each pin (ATmega328P datasheet) it
+# lies between 8.16 and 9.35 V.
+# The bus falls from 12 to 6 V in 60 ms here, so C13 (16 us) adds nothing.
+[[case]]
+name = "bus_limit"
+note = "the bus falls slowly past the comparator's limit"
+drop = ["R100"]
+add = [
+  "R100 /OUT GND 1k",
+  "VBUSW busw GND PWL(0 12 1m 12 61m 6)",
+  "R15 busw busm {R15}", "R16 busm d7 {R16}", "R17 d7 GND {R17}", "C13 d7 GND {C13} IC=3.4286",
+  "V5V p5v GND 5.02",
+  "R18 p5v d6 {R18}", "R19 d6 GND {R19}", "C14 d6 GND {C14} IC=2.51",
+]
+tran = ".tran 1u 61m 0 1u uic"
+
+[[measure]]
+name = "bus_limit"
+analysis = "tran"
+case = "bus_limit"
+meas = "find v(busw) when v(d7)=v(d6)"
+expect = 8.785
+atol = 0.03
+
+# The bus falls to 7 V at once: how long until D7 is under D6. The interrupt comes on top.
+[[case]]
+name = "bus_dip"
+note = "the bus falls to 7 V at once"
+let = ["let over = v(d7) - v(d6)"]
+drop = ["R100"]
+add = [
+  "R100 /OUT GND 1k",
+  "VBUSW busw GND PULSE(12 7 1m 1u 1u 1 2)",
+  "R15 busw busm {R15}", "R16 busm d7 {R16}", "R17 d7 GND {R17}", "C13 d7 GND {C13} IC=3.4286",
+  "V5V p5v GND 5.02",
+  "R18 p5v d6 {R18}", "R19 d6 GND {R19}", "C14 d6 GND {C14} IC=2.51",
+]
+tran = ".tran 100n 1.5m 0 100n uic"
+
+[[measure]]
+name = "bus_dip_delay"
+analysis = "tran"
+case = "bus_dip"
+meas = "trig v(busw) val=8.785 fall=1 targ over val=0 fall=1"
+max = 40e-6
+
+# The lowest bus that must not trip: 10.8 V behind 0.3 ohm with 3 A drawn, 9.9 V, at 100 %
+# duty and with the ripple of 90 %. D7 stays over what the highest limit, 9.35 V, needs:
+# 9.35 / 8.785 = 1.065 times D6.
+[[case]]
+name = "bus_low"
+note = "10.8 V behind 0.3 ohm, 90 % duty, about 3 A"
+alter = ["alter @v2[pulse] = [ 0 5 0 10n 10n 28.79u 32u ]", "alter r100 = 3.1"]
+drop = ["V1"]
+let = ["let margin = v(d7) - 1.065 * v(d6)"]
+add = [
+  "V1 v12s GND 10.8", "RBUS v12s /VIN 0.3",
+  "R15 /VIN busm {R15}", "R16 busm d7 {R16}", "R17 d7 GND {R17}", "C13 d7 GND {C13} IC=2.9",
+  "V5V p5v GND 5.02",
+  "R18 p5v d6 {R18}", "R19 d6 GND {R19}", "C14 d6 GND {C14} IC=2.51",
+]
+
+[[measure]]
+name = "bus_low_volts"
+analysis = "tran"
+case = "bus_low"
+meas = "min v(/vin) from=28m to=30m"
+
+[[measure]]
+name = "bus_low_margin"
+analysis = "tran"
+case = "bus_low"
+meas = "min margin from=28m to=30m"
+min = 0

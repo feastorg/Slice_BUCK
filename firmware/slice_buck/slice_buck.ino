@@ -5,6 +5,8 @@
 // D9 high = Q1 on. D9 low or floating = Q1 off.
 // Serial control; SETV regulates Vout on A0 (PI loop, slew limit,
 // over- and under-voltage cut-off, bus cut-off). Timer0 (millis) is untouched.
+// The analog comparator (D6, D7) turns D9 off within microseconds when the
+// 12 V falls under about 8.8 V.
 // The bus e-stop on D2 (LOW = stop) turns the output off; it takes
 // the line HIGH again and a new ON to restart.
 // A hardware watchdog resets the Nano if the loop hangs: D9 floats, so
@@ -19,6 +21,9 @@
 const uint8_t PIN_FB  = A0;     // divider tap
 const uint8_t PIN_PWM = 9;      // OC1A -> R2 -> Q3 gate driver
 const uint8_t PIN_ESTOP = 2;    // U2's buffered e-stop, LOW = stop
+const uint8_t PIN_BUS = A3;     // the 12 V bus / 3.5, the same node as D7
+const uint8_t PIN_BUS_REF = 6;  // AIN0: +5V / 2
+const uint8_t PIN_BUS_CMP = 7;  // AIN1: the bus / 3.5
 
 // No internal pull-up: it would hold an open line at run
 bsc::EStop estop(PIN_ESTOP, bsc::EStop::NoPullUp);
@@ -90,7 +95,19 @@ uint16_t dutyMax = PWM_TOP;         // this ceiling, as last applied
 // of 3 A never read that low in simulation.
 const float BUS_PART     = 0.9f;
 const uint8_t BUS_COUNT  = 3;       // consecutive 1 ms samples
-// The bus itself is on no pin. But the 5 V buck (U1) stops when the bus is under 6.1 to
+// The comparator watches the bus: D7 (bus / 3.5) against D6 (+5V / 2), so it trips at
+// 1.75 x +5V, 8.8 V. Its interrupt turns D9 off and sets busCut, and applyDuty() keeps D9
+// low from then on. Only ON clears it. It is armed only while the output is on.
+volatile bool busCut = false;
+const float BUS_DIV = 3.5f;         // (R15 + R16 + R17) / R17
+// A3 is the same node: 512 counts are the comparator's limit, 498 to 526 with its offset,
+// R18, R19 and the leakage. ON wants the bus over that, so that it cannot sit on the limit.
+const int BUS_ON_RAW = 530;         // 9.1 V
+// Under this the comparator should have tripped: D6 has lost its half of +5V.
+const int BUS_LOW_RAW = 490;        // 8.4 V
+const uint8_t BUS_LOW_COUNT = 3;    // consecutive 1 ms samples
+uint8_t busLowHits = 0;
+// A second line, which needs neither pin: the 5 V buck (U1) stops when the bus is under 6.1 to
 // 7.4 V, and +5V then falls to what USB gives through the Nano's diode. The Nano's own
 // reference (1.1 V), read against +5V, sees that: its reading goes up by 6 counts of
 // about 225 when +5V falls by 2.6 %.
@@ -122,8 +139,8 @@ unsigned long t_lastPrint = 0;
 // print takes up to 0.6 ms here) and sent at most 16 bytes per pass,
 // never more than Serial.availableForWrite(), so the 1 ms control step
 // never waits on the 64-byte TX buffer. 16 bytes a pass outruns the
-// 11.5 bytes/ms of 115200 baud. The longest line is 135 bytes (full
-// scale on A0 under SETV).
+// 11.5 bytes/ms of 115200 baud. The longest line is 145 bytes (full
+// scale on A0 and A3 under SETV).
 struct LineBuf : public Print {
   char b[160];
   uint8_t len = 0, sent = 0;
@@ -159,11 +176,21 @@ void pwmInit() {
   OCR1A  = 0;
 }
 
+// The bus has fallen under the comparator's limit.
+ISR(ANALOG_COMP_vect) {
+  TCCR1A &= ~_BV(COM1A1);
+  digitalWrite(PIN_PWM, LOW);
+  busCut = true;
+}
+
 // Apply a duty in counts. 0 and >= PWM_FULL_MIN disconnect OC1A and
 // drive the pin, so there is no 1-clock glitch at 0 and no off-time
 // too short for the gate driver to turn Q1 off near 100 %.
+// Nothing else writes D9, and the comparator's interrupt cannot come between
+// the look at busCut and the write.
 void applyDuty(int d) {
-  if (!enabled || d <= 0) {
+  noInterrupts();
+  if (!enabled || busCut || d <= 0) {
     duty = 0;
     TCCR1A &= ~_BV(COM1A1);
     digitalWrite(PIN_PWM, LOW);
@@ -176,6 +203,30 @@ void applyDuty(int d) {
     OCR1A = duty;
     TCCR1A |= _BV(COM1A1);
   }
+  interrupts();
+}
+
+void busWatchInit() {
+  pinMode(PIN_BUS_REF, INPUT);
+  pinMode(PIN_BUS_CMP, INPUT);
+  DIDR1 = _BV(AIN1D) | _BV(AIN0D);   // no digital input on D6 and D7
+  ACSR = _BV(ACIS1) | _BV(ACIS0);    // on the rise of ACO: D6 over D7. Not armed
+}
+
+// For ON, with the output off: the interrupt cannot come before the write to ACSR.
+// False if the bus is under the limit now: no edge would come then.
+bool armBusWatch() {
+  busCut = false;
+  ACSR |= _BV(ACI) | _BV(ACIE);  // ACI = 1 drops an edge from before
+  return !(ACSR & _BV(ACO));
+}
+
+// The output off, as OFF does it. The mode and setpoint stay.
+void outputOff() {
+  enabled = false;
+  integ = 0.0f;
+  ACSR &= ~_BV(ACIE);
+  applyDuty(0);
 }
 
 //---------------- Helpers ----------------
@@ -189,6 +240,10 @@ float estimateVout(float v_fb) {
 
 float readVout() {
   return estimateVout(adcToVolts(analogRead(PIN_FB)));
+}
+
+float busVolts(int raw) {
+  return adcToVolts(raw) * BUS_DIV;
 }
 
 // One conversion against +5V, of a channel that analogRead() does not take.
@@ -226,9 +281,7 @@ bool railFell() {
 // Turns the output off as OFF does: the mode and setpoint stay, and nothing
 // restarts until ON.
 void shutdownOutput(const __FlashStringHelper *why, float v) {
-  enabled = false;
-  integ = 0.0f;
-  applyDuty(0);
+  outputOff();
   // output is off: finish any STATUS line so ERR starts a line of its own
   while (statusPart) formatStatusPart();
   Serial.write((const uint8_t *)statusOut.b + statusOut.sent, statusOut.len - statusOut.sent);
@@ -259,11 +312,29 @@ void onEstop(bsc::EStop::Event e) {
   else if (e == bsc::EStop::Released) markStale();
 }
 
+// The comparator has turned D9 off: say so.
+bool busTripped() {
+  if (!busCut || !enabled) return false;
+  tripped = true;
+  shutdownOutput(F("BUS DIP"), readVout());
+  return true;
+}
+
 // 1 ms control step: bus and over-voltage checks always; under-voltage check and
 // PI loop under SETV
 void controlStep() {
   const bool noBus = railFell();
   float v = readVout();
+  const bool busLow = analogRead(PIN_BUS) < BUS_LOW_RAW;
+  if (!enabled || !busLow) busLowHits = 0;
+  else if (busLowHits < BUS_LOW_COUNT) busLowHits++;
+
+  if (busTripped()) return;
+  if (enabled && busLowHits >= BUS_LOW_COUNT) {
+    tripped = true;
+    shutdownOutput(F("BUS LOW"), v);
+    return;
+  }
 
   if (enabled && noBus) {
     tripped = true;
@@ -373,17 +444,22 @@ void formatStatusPart() {
         statusOut.print(F(" target:"));  // of duty:, which ramps up to it
         statusOut.print(openDuty);
         statusOut.print(F("/"));
-        statusOut.println(PWM_TOP);
-        statusPart = 0;
+        statusOut.print(PWM_TOP);
+        statusPart = 8;
       }
       break;
     case 6:
       statusOut.print(F(" target:"));
       statusOut.print(v_target, 2);
       break;
-    default:
+    case 7:
       statusOut.print(F("V ramp:"));
       statusOut.print(v_ramp, 2);
+      statusOut.print(F("V"));
+      break;
+    default:
+      statusOut.print(F(" bus:"));
+      statusOut.print(busVolts(analogRead(PIN_BUS)), 1);
       statusOut.println(F("V"));
       statusPart = 0;
       break;
@@ -402,9 +478,7 @@ bool takeOff(char c) {
   c = toupper(c);
   if (offSeen == 3 && (c == '\n' || c == '\r')) {
     offSeen = 0;
-    enabled = false;
-    integ = 0.0f;
-    applyDuty(0);
+    outputOff();
     Serial.println(F("OK: OFF"));
     return true;
   }
@@ -422,6 +496,21 @@ void handleLine(String s, bool stale) {
 
   if (s.equalsIgnoreCase("ON")) {
     if (estop.asserted()) { Serial.println(F("ERR: ESTOP")); return; }
+    const int bus = analogRead(PIN_BUS);
+    if (busTripped()) return;  // since this pass began
+    // On already: the watch is armed, and arming it again could drop a dip
+    if (!enabled) {
+      const bool low = bus < BUS_ON_RAW;
+      // The bus reads high enough, but the comparator says low: D6, D7 or their parts.
+      if (low || !armBusWatch()) {
+        outputOff();
+        tripped = true;
+        Serial.print(low ? F("ERR: BUS LOW bus:") : F("ERR: BUS WATCH bus:"));
+        Serial.print(busVolts(bus), 1);
+        Serial.println(F("V, output off"));
+        return;
+      }
+    }
     enabled = true;
     ovHits = 0;
     uvHits = 0;
@@ -573,6 +662,7 @@ void setup() {
   MCUSR = 0;
   wdt_disable();
   pwmInit();               // Q1 stays off
+  busWatchInit();
   estop.begin();
   statusLed.begin();
   statusLed.set(bsc::StatusLed::Boot);

@@ -32,8 +32,22 @@ inline void (*hostOnAnalogRead)(uint8_t pin) = nullptr;
 inline unsigned long millis() { const unsigned long t = hostMs; hostMs += hostMsStep; return t; }
 inline unsigned long micros() { static unsigned long t; return t += 100; }
 inline void delay(unsigned long ms) { hostMs += ms; }
-inline void noInterrupts() {}
-inline void interrupts() {}
+// hostOnInterrupts runs in both calls: in the first an interrupt can only be flagged, in the
+// second one that waited comes. hostIrqOff is true between the two.
+inline bool hostIrqOff = false;
+inline void (*hostOnInterrupts)() = nullptr;
+inline void noInterrupts()
+{
+    hostIrqOff = true;
+    if (hostOnInterrupts)
+        hostOnInterrupts();
+}
+inline void interrupts()
+{
+    hostIrqOff = false;
+    if (hostOnInterrupts)
+        hostOnInterrupts();
+}
 inline void pinMode(uint8_t pin, uint8_t mode) { hostMode[pin] = mode; }
 inline int digitalRead(uint8_t pin) { return hostLevel[pin]; }
 inline void digitalWrite(uint8_t pin, uint8_t v) { hostLevel[pin] = v; }
@@ -156,6 +170,30 @@ struct AdcControl
     int operator&(int) const { return 0; }
 };
 inline AdcControl ADCSRA;
+
+// Its analog comparator. ACO is what a test sets; a rise of it calls the interrupt if ACIE
+// is set. Writing a 1 to ACI drops one that waits.
+enum { ACIS0 = 0, ACIS1 = 1, ACIE = 3, ACI = 4, ACO = 5, AIN0D = 0, AIN1D = 1 };
+inline uint8_t DIDR1;
+inline bool hostAco = false;
+inline void (*hostOnAciClear)() = nullptr;
+struct ComparatorControl
+{
+    uint8_t v = 0;
+    void operator=(int b) { v = b & ~(1 << ACI); }
+    void operator|=(int b)
+    {
+        *this = v | b;
+        if (b & 1 << ACI && hostOnAciClear)
+            hostOnAciClear();
+        if (hostOnInterrupts)
+            hostOnInterrupts(); // armed now
+    }
+    void operator&=(int b) { *this = v & b; }
+    int operator&(int b) const { return (v | (hostAco ? 1 << ACO : 0)) & b; }
+};
+inline ComparatorControl ACSR;
+#define ISR(vector) void vector()
 // The macros of Arduino.h, after every standard header.
 #define min(a, b) ((a) < (b) ? (a) : (b))
 #define max(a, b) ((a) > (b) ? (a) : (b))

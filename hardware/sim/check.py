@@ -7,7 +7,8 @@ expected value (`expect` with `rtol` or `atol`, or `min`/`max` bounds; a measure
 none is only printed). A [[case]] in expect.toml runs its analysis once more with its
 own `alter` lines (duty, load), `let` lines (derived vectors, after the run) and, if
 given, its own `.tran` line. `drop` takes parts out of the netlist and `add` puts lines
-in, for a load that switches or a duty that ramps. Also checks that every
+in, for a load that switches or a duty that ramps; {R15} in such a line is the value that
+R15 has in the real schematic. Also checks that every
 ref listed in `mirrors` has the same value in the bench as in the real schematic.
 Exits 1 on any failure.
 
@@ -71,6 +72,10 @@ def check_mirrors(refs: list[str], cir: str) -> list[str]:
     return failures
 
 
+def fill(line: str, real: dict[str, str]) -> str:
+    return re.sub(r"\{([A-Z]+\d+)\}", lambda m: f"{number(real[m[1]]):g}", line)
+
+
 def run(netlist: str, commands: list[str], control: list[str], name: str) -> str:
     deck = "\n".join([netlist, *commands, ".control", *control, ".endc", ".end", ""])
     path = BUILD / f"{name}.cir"
@@ -120,6 +125,7 @@ def main() -> int:
     cir = export(BENCH, "spice", BUILD / "buck_stage.cir").read_text(encoding="utf-8")
     netlist = "\n".join(line for line in cir.splitlines() if line.strip().lower() != ".end")
     failures = check_mirrors(spec.get("mirrors", []), cir)
+    real = values(BUILD / "real.xml")  # exported by check_mirrors()
     cases = {c["name"]: c for c in spec.get("case", [])}
 
     groups: dict[tuple[str, str], list[dict]] = {}
@@ -141,7 +147,7 @@ def main() -> int:
                    *(f"meas {analysis} {m['name']} {m['meas']}" for m in measures)]
         if case_name:
             print(f"-- case {case_name}: {case.get('note', '')}")
-        output = run("\n".join([*parts, *case.get("add", [])]), commands, control, f"buck_stage_{analysis}{'_' + case_name if case_name else ''}")
+        output = run("\n".join([*parts, *(fill(line, real) for line in case.get("add", []))]), commands, control, f"buck_stage_{analysis}{'_' + case_name if case_name else ''}")
         for m in measures:
             judge(m, output, failures)
     for f in failures:
